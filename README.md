@@ -1,4 +1,10 @@
-# Deliberate Learning — Netlify starter
+# Deliberate Learning
+
+The current app is in [`edu-player`](edu-player/README.md). Netlify uses the root `netlify.toml` to publish `edu-player/public` at `/` and deploy the `/api/videos` function. Keep the folder layout intact.
+
+## Legacy starter notes
+
+The instructions below describe an older version, not the current deployment.
 
 A private, deliberately finite educational video discovery app. This replaces the simple HTML player with a standalone site and a Netlify Function. It does not contain API keys and is not deployed yet.
 

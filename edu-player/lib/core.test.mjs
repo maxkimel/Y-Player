@@ -67,3 +67,46 @@ test('mission filter does not admit passive entertainment via a category label o
   {categoryId:'27',title:'My weekend',description:'Educational content.'}
  ])assert.equal(qualify(sample(undefined,c)),null,JSON.stringify(c));
 });
+
+test('all examples of superficial celebrity, talk-show and sports content are rejected despite misleading learning metadata',()=>{
+ const titles=[
+ "MrBeast Interrupts Jimmy's Monologue, Trump Gifts World Leaders Personalized Golf Clubs",
+ "The History of Party Songs with Justin Timberlake | The Tonight Show Starring Jimmy Fallon",
+ 'KATSEYE Talk Their WILD Era, Viral Gap Ad and the Fan Response to "Gnarly" | The Tonight Show',
+ 'Angine de Poitrine: Zugzegk | The Tonight Show Starring Jimmy Fallon',
+ "Jennifer Lawrence Didn't Realize Hunger Games Fans Were Screaming for Her | Fallon Flashback",
+ 'Erykah Badu: Breezy | The Tonight Show Starring Jimmy Fallon',
+ 'Justin Timberlake Explains Who Is Bringing "SexyBack," Celebrates 20 Years of FutureSex/LoveSounds',
+ 'Lip Sync Battle with Will Ferrell, Kevin Hart and Jimmy Fallon | Fallon Flashback',
+ 'Robert De Niro, Ben Stiller and Ariana Grande Talk Focker In-Law and Intense Heimlich Maneuver Scene',
+ 'Camp Winnipesaukee with Justin Timberlake | The Tonight Show Starring Jimmy Fallon',
+ 'Jennifer Lopez Shares Her Inspiration for The JLO Show: Live in Las Vegas, Teases Tour and New Music',
+ 'Kevin Hart Crashes the Best Friends Challenge with Dwayne Johnson | The Tonight Show',
+ 'Justin Timberlake: FutureSex / LoveSound, SexyBack, Summer Love, My Love | The Tonight Show',
+ 'ADÉLA Freaked Out When Nicole Kidman Mentioned Her & Gives Jimmy an Iconic Swaggerina Dance Lesson',
+ 'Wheel of Musical Impressions on The Tonight Show Starring Jimmy Fallon',
+ 'Imposter Challenge with SUGA | The Tonight Show Starring Jimmy Fallon',
+ 'Will It Fit? with BTS | The Tonight Show Starring Jimmy Fallon',
+ "Taylor Swift Talks Travis Kelce's Proposal, Addresses Selena Gomez, Ed Sheeran & Super Bowl Rumors",
+ 'Whisper Challenge with Zendaya | The Tonight Show Starring Jimmy Fallon',
+ 'Gianmarco Soresi Stand-Up: ChatGPT, Musical Theater Major | The Tonight Show Starring Jimmy Fallon',
+ 'Trump Lights National Christmas Tree at the White House, Jensen Huang Testifies Before Senate',
+ 'Noga Erez: People, I hope you know the world is ending./Call Your Mommy | The Tonight Show',
+ 'Billy Joel and Jimmy Fallon Form 2-Man Doo-Wop Group Using iPad App',
+ 'Password with Billy Crystal, Joe Keery and St. Vincent | The Tonight Show Starring Jimmy Fallon'
+ ];
+ const desc='A video essay exploring the history of cinema and culture with expert analysis. Learn about the historical context.';
+ for(const title of titles)assert.equal(qualify(sample(undefined,{title,description:desc,channelTitle:'The Tonight Show Starring Jimmy Fallon',categoryId:'24'})),null,title);
+ assert.equal(qualify(sample(undefined,{title:"NBA Legends Break Their Silence on Tacko Fall's INSANE Comeback",description:desc,channelTitle:'SHOTV',categoryId:'17'})),null);
+ assert.equal(qualify(sample(undefined,{title:'Bert Kreischer vs Shane Gillis (ft. Louis CK)',description:desc,channelTitle:'Podcast Cringe',categoryId:'23'},{duration:'PT24M4S'})),null);
+ assert.equal(qualify(sample(undefined,{title:'Celebrity actress talks about her new movie and viral reaction',description:desc,categoryId:'24'})),null);
+});
+test('real sports analysis, in-depth interviews and complete long comedy specials can qualify; clips cannot',()=>{
+ assert.ok(qualify(sample(undefined,{title:'Basketball tactics: how the pick and roll works',description:'Tactical analysis of spacing and decisions in basketball.',categoryId:'17'})));
+ assert.ok(qualify(sample(undefined,{title:'Interview: In-depth discussion of the physics of black holes',description:'A research-based discussion of astrophysics.',categoryId:'24'},{duration:'PT45M'})));
+ const comedy={title:'An Evening of Stand-Up Comedy — full special',description:'A complete show',categoryId:'23'};
+ assert.equal(qualify(sample(undefined,comedy,{duration:'PT1H2M'})).format,'comedy');
+ assert.equal(qualify(sample(undefined,comedy,{duration:'PT5M'})),null);
+ assert.equal(qualify(sample(undefined,{...comedy,title:'Full stand-up special clip or teaser'},{duration:'PT47M'})),null);
+ assert.equal(qualify(sample(undefined,comedy,{duration:'PT1H2M'}),{strict:true}),null);
+});
