@@ -22,6 +22,26 @@ export const KNOWN = Object.fromEntries([
 export const DELAYS=[0,10,20,30,60,90,120,180,300];
 export const MIN_SECONDS=240;
 export const DEFAULT_TOPICS=['science','history','economics','skills','philosophy','culture'];
+// Finite discovery editions: cacheable shared queries, not a unique cache-buster per visitor.
+export const DISCOVERY_EDITIONS=[
+ ['science','history','philosophy','culture'],
+ ['math','health','economics','arts'],
+ ['tech','psychology','society','language'],
+ ['skills','culture','science','history']
+];
+export const KODESH_EDITIONS=['all','gemara','thought','parasha'];
+export const EDITION_COUNT=DISCOVERY_EDITIONS.length;
+export function nextEdition(previous,random=Math.random){
+ return Number.isInteger(previous)&&previous>=0&&previous<EDITION_COUNT?(previous+1)%EDITION_COUNT:Math.min(EDITION_COUNT-1,Math.floor(Math.max(0,random())*EDITION_COUNT));
+}
+export function validVideoIds(list,max=200){
+ return Array.isArray(list)?[...new Set(list.filter(id=>typeof id==='string'&&/^[A-Za-z0-9_-]{11}$/.test(id)))].slice(0,max):[];
+}
+export function toggleLibrary(list,id){
+ const clean=validVideoIds(list);if(!validVideoIds([id]).length)return clean;
+ return clean.includes(id)?clean.filter(x=>x!==id):validVideoIds([id,...clean]);
+}
+export function rememberDiscovery(previous,shown,max=96){return validVideoIds([...shown,...validVideoIds(previous,max)],max);}
 export const KODESH_TOPICS={
  all:{name:'All Kodesh',heName:'כל לימודי הקודש',en:'Torah Jewish learning shiur',he:'שיעור תורה לימוד יהדות'},
  gemara:{name:'Gemara',heName:'גמרא',en:'Gemara Talmud shiur',he:'שיעור גמרא'},
@@ -67,6 +87,23 @@ const celebrityInterview=/\b(?:interview|talks?|shares?|opens? up|reveals?|tease
 const promoContext=/\b(?:new (?:movie|album|song|show|single|tour)|in theaters|press tour|fan response|viral ad|super bowl rumours?|celebrity|proposal|red carpet|dating|breakup|cast member|upcoming (?:movie|film|album|tour)|talk show|monologue|gifts?|rumou?rs)\b/i;
 const fullComedy=/\b(?:full (?:stand[- ]?up |comedy )?special|(?:stand[- ]?up|comedy) (?:comedy )?special|full stand[- ]?up (?:comedy|show|performance))\b/i;
 const comedyExcerpt=/\b(?:clip|clips|excerpt|preview|trailer|teaser|reaction|reacts|highlights|best moments|compilation|interview|shorts?)\b/i;
+// Educational discussion about gaming is welcome; directions for winning or
+// progressing inside a specific game are not. Metadata alone isn't infallible.
+const gameContext=/\b(?:video games?|gaming|gameplay|gamer|game design|game industry|games industry|gta\s*(?:[ivx]+|\d+)?|grand theft auto|minecraft|fortnite|roblox|elden ring|red dead redemption|call of duty|warzone|skyrim|zelda|baldur[’']?s gate|valorant|genshin impact|league of legends|world of warcraft|clash royale|destiny 2|pokemon|pokémon|cyberpunk 2077|assassin[’']?s creed|loot locations?|loot drops?|boss fight|side quests?|speedrun|walkthrough|xp farm|achievement hunting)\b|משחקי מחשב|משחקי וידאו|גיימינג|גיימפליי/iu;
+const gameAnalysis=/\b(?:gam(?:e|es|ing) industry|video game industry|game development|game design|level design|narrative design|interactive storytelling|video essay|critical analysis|cultural (?:commentary|analysis)|historical (?:context|analysis)|history of (?:gaming|video games?|the games? industry)|(?:philosophy|psychology|economics|politics|themes?|messages?|meaning|symbolism|ethics|art|history|behind the scenes|impact|legacy|innovation) (?:of|in|behind)|(?:why|how) .{1,125} (?:revolutioni[sz]\w*|revolutionary|changed|transformed|reshaped|reinvented|redefined|influenced|shaped|innovated|tells? (?:a|its) story|works?|matters?)|(?:revolutionary|groundbreaking|industry[- ]changing) (?:game|design|technology)|(?:game|gaming|games|gameplay|narrative|storytelling|mechanics|design) analysis|documentary)\b|ניתוח משחק|תעשיית המשחקים|עיצוב משחקים|משמעות המשחק|מסרים במשחק|ביקורת משחקים|סרט תיעודי/iu;
+const definiteProgress=/\b(?:walkthrough|walk[- ]through|let[’']s play|full gameplay|gameplay (?:part|episode)|playthrough|speedrun|100% completion|all (?:loot|collectibles?|chests?|secrets?|rewards?|achievements?|trophies|weapons?|locations?)|(?:loot|chest|collectible|secret|weapon|item|treasure) locations?|(?:mission|quest|boss|level|chapter|raid) (?:guide|walkthrough|solution)|(?:best|meta|op|overpowered) (?:loadouts?|builds?|weapons?|settings|gear|classes|perks)|(?:xp|experience|money|gold|resource|diamond|loot) farm(?:ing)?|cheat codes?|glitches? (?:to|for) (?:get|earn|unlock)|(?:beginner(?:s|’s|’)?|starter|ultimate|progression) guide|(?:tips|tricks) (?:and|&) (?:tips|tricks)|how to (?:win|beat|complete|finish|clear|unlock|find|locate|farm|grind|level up|rank up|collect|get|earn|make money|obtain|reach|escape|progress|advance|upgrade|equip|craft|solve|survive)|where to (?:find|get|loot|buy|collect|unlock|farm)|how (?:do|can) (?:i|you|we) (?:unlock|find|beat|get)|(?:location|locations) guide)\b|איך (?:להשיג|למצוא|לנצח|לעבור|לפתוח)|מיקום (?:של|כל)|מדריך משימות|מדריך למתחילים|איך לעלות רמה/iu;
+const gameplayInstruction=/\b(?:guide|tutorial|tip(?:s)?|tricks?|how to|step[- ]by[- ]step|level up|rank up|loot|loadout|quest|mission|boss|unlock|farm|gameplay|playthrough|walkthrough|best build)\b|מדריך|טיפים|טריקים|משימה|שלב/iu;
+function gamingFilter(title,desc,category){
+ const inGame=category==='20'||gameContext.test(title)||gameContext.test(desc.slice(0,450));
+ if(!inGame)return {reject:false,analysis:false};
+ const titleAnalysis=gameAnalysis.test(title),descAnalysis=gameAnalysis.test(desc.slice(0,2000));
+ // Explicit progression instructions always lose, even with an educational disclaimer.
+ if(definiteProgress.test(title))return {reject:true,analysis:false};
+ if(gameplayInstruction.test(title)&&!titleAnalysis)return {reject:true,analysis:false};
+ // Reject gameplay-only and ambiguous clips; analysis needs actual critical signals.
+ if(!titleAnalysis&&!descAnalysis)return {reject:true,analysis:false};
+ return {reject:false,analysis:true};
+}
 const educationCats=new Set(['27','28']);
 const entertainmentCats=new Set(['10','17','20','23','24']);
 function formatOf(title,desc){
@@ -108,6 +145,7 @@ export function qualify(v,{strict=false,language='all',region='',fallback='other
  const seconds=duration(d.duration);
  if(!/^[\w-]{11}$/.test(v?.id||'')||!s.channelId||!title||!seconds||seconds<MIN_SECONDS||st.embeddable!==true||st.privacyStatus!=='public'||s.liveBroadcastContent!=='none'||d.contentRating?.ytRating==='ytAgeRestricted')return null;
  if(clearBait.test(title)||shortReject.test(title)||shortReject.test(desc)||clipSource.test(s.channelTitle||'')||clipTitle.test(title)||sensational.test(title))return null;
+ const game=gamingFilter(title,desc,category);if(game.reject)return null;
  // Short celebrity interviews and promotion are not rescued by words such as "history" or "explains".
  if(celebrityInterview.test(title)&&promoContext.test(title+' '+desc.slice(0,600))&&!editorialDepth.test(title))return null;
  if(seconds<1200&&celebrityInterview.test(title)&&!editorialDepth.test(title)&&!explicitLearning.test(title)&&!(editorialDepth.test(desc)&&!promoContext.test(title+' '+desc.slice(0,600))))return null;
@@ -115,17 +153,17 @@ export function qualify(v,{strict=false,language='all',region='',fallback='other
  if(fullComedy.test(title)&&!longComedy&&!editorialDepth.test(title))return null;
  // Entertainment-labeled uploads need more than a boilerplate 'learn' phrase
  // in the description. Real essay/analysis/documentary signals remain valid.
- if(!longComedy&&entertainmentCats.has(category)&&!explicitLearning.test(title)&&!editorialDepth.test(title)&&!editorialDepth.test(desc))return null;
+ if(!longComedy&&!game.analysis&&entertainmentCats.has(category)&&!explicitLearning.test(title)&&!editorialDepth.test(title)&&!editorialDepth.test(desc))return null;
  if(region&&(d.regionRestriction?.blocked?.includes(region)||(d.regionRestriction?.allowed&&!d.regionRestriction.allowed.includes(region))))return null;
  const lang=(s.defaultAudioLanguage||s.defaultLanguage||'').toLowerCase();
  if(language!=='all'&&lang&&!lang.startsWith(language==='he'?'he':language)&&!(language==='he'&&lang.startsWith('iw')))return null;
- const topic=longComedy?'culture':topicOf(title,desc,fallback);
+ const topic=longComedy||game.analysis?'culture':topicOf(title,desc,fallback);
  // The optional Education-only setting still restricts category; broad mode never
  // excludes a genre solely because the uploader chose an entertainment category.
  if(strict&&category!=='27')return null;
- if(!longComedy&&!substantiveMetadata(title,desc,category,known))return null;
+ if(!longComedy&&!game.analysis&&!substantiveMetadata(title,desc,category,known))return null;
  return {id:v.id,title,channel:s.channelTitle||'YouTube creator',channelId:s.channelId,description:desc.slice(0,360),thumbnail:thumb(s),seconds,topic,published:s.publishedAt||'',known,category,language:lang,madeForKids:st.madeForKids===true,
-   format:longComedy?'comedy':formatOf(title,desc)};
+   format:longComedy?'comedy':game.analysis?'essay':formatOf(title,desc)};
 }
 export function newProfile(old={}){
  const rating={...Object.fromEntries(Object.keys(TOPICS).map(k=>[k,2])),other:2};
@@ -156,6 +194,17 @@ export function orderFeed(videos,p,seed){
  for(let round=0;ranked.length;round++){
    for(let i=0;i<ranked.length;){const v=ranked[i],n=counts.get(v.channelId)||0;if(n<=round){result.push(v);counts.set(v.channelId,n+1);ranked.splice(i,1);}else i++;}
  }
+ return result;
+}
+export function rotatingFeed(videos,p,seed,recent=[],bilingual=false){
+ const seen=new Set(validVideoIds(recent,96));
+ const ranked=orderFeed(videos,p,seed);
+ const prioritize=list=>[...list.filter(v=>!seen.has(v.id)),...list.filter(v=>seen.has(v.id))];
+ if(!bilingual)return prioritize(ranked);
+ const hebrew=v=>/^(he|iw)/i.test(v.language||'')||(!v.language&&/[\u0590-\u05ff]/.test(v.title||''));
+ const he=prioritize(ranked.filter(hebrew)),en=prioritize(ranked.filter(v=>!hebrew(v))),result=[];
+ // Alternate both language groups when available; fall back gracefully when one is empty.
+ for(let i=0;i<Math.max(he.length,en.length);i++){if(en[i])result.push(en[i]);if(he[i])result.push(he[i]);}
  return result;
 }
 export function searchRelevant(v,q){

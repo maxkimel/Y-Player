@@ -1,0 +1,11 @@
+{
+ "name":"MindKind",
+ "short_name":"MindKind",
+ "description":"Feed your curiosity, not the algorithm.",
+ "start_url":"./#discover",
+ "scope":"./",
+ "display":"standalone",
+ "background_color":"#DAD8CE",
+ "theme_color":"#293D40",
+ "icons":[{"src":"brand/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"brand/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}]
+}

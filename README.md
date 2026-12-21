@@ -65,6 +65,7 @@ The exact statement also appears in About. The existing heuristic rejects Shorts
 - `netlify/functions/videos.mjs`: production HTTP API for catalogue results, search extension, suggestions, existing manual/creator/library operations.
 - `netlify/functions/refresh-catalogue.mjs`: scheduled production catalogue refresh.
 - `lib/*.test.mjs`: regression and V7 automated tests using mocked YouTube responses and Blobs storage.
+- [`edu-player/`](edu-player/README.md): standalone MindKind V6 copy with its own local preview configuration. The root Netlify configuration deploys V7, not this copy.
 
 Testing: 37 automated tests currently pass, including the original filter regressions, catalogue-only browse, live-search quota flag, creator discovery, stale data, bilingual results, reset timing, ranking and static mini-player integration checks. A separate simulated DOM smoke check also passed: optional onboarding, 30 displayed cards, settings, minimizing/restoring the same iframe, preserving search results during quota exhaustion, and closing the player. Live production API results and actual embedded playback need to be verified on your Netlify deployment with your configured key. This package does not contain your API key.
 
