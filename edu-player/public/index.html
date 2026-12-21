@@ -6,50 +6,55 @@
  <meta name="color-scheme" content="light">
  <meta name="description" content="Find substantive video essays, documentaries, cultural commentary, practical lessons, and Torah learning. Watch deliberately.">
  <title>Deliberate Learning</title>
+ <link rel="icon" href="logo.png" type="image/png">
  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
  <div class="topbar-inner">
-  <a class="wordmark" href="./" aria-label="Deliberate Learning home"><span class="brand-mark" aria-hidden="true">D</span><span>Deliberate<span class="brand-sub">Learning</span></span></a>
+  <a class="wordmark" href="#discover" aria-label="Deliberate Learning home"><img class="brand-mark" src="logo.png" width="46" height="46" alt=""><span>Deliberate<span class="brand-sub">Learning</span></span></a>
+  <nav class="main-nav" aria-label="Main navigation">
+   <a href="#discover" data-nav="discover" aria-current="page">Discover</a>
+   <a href="#kodesh" data-nav="kodesh">Kodesh <span lang="he">קודש</span></a>
+   <a href="#subscriptions" data-nav="subscriptions">Following</a>
+   <a href="#open" data-nav="open">Open any video</a>
+   <a href="#about" data-nav="about">About</a>
+  </nav>
   <button class="button subtle" id="settingsBtn" type="button"><span class="settings-symbol" aria-hidden="true">⚙</span> Settings</button>
  </div>
 </header>
 <main class="shell">
- <section class="intro" aria-labelledby="browse-title">
-  <div><h1 id="browse-title">Find something<br class="desktop-break"> worth learning.</h1><p>Explore thoughtful video essays, documentaries, critical analysis, practical lessons and Torah shiurim.</p></div>
- <section class="manual-panel" aria-labelledby="manual-title">
-  <div class="manual-title"><span class="link-icon" aria-hidden="true">↗</span><div><h2 id="manual-title">Open any YouTube link</h2><p>For non-educational videos or a video you already chose. Separate from educational discovery.</p></div></div>
-  <form id="manualForm" class="manual-form">
-   <label class="sr-only" for="manualLink">Paste a direct YouTube URL</label><input id="manualLink" type="text" inputmode="url" placeholder="Paste a YouTube video link" required maxlength="2048">
-   <label class="delay-select"><span>Wait</span><select id="manualDelay" aria-label="Pasted link countdown"></select></label>
-   <button class="button dark" type="submit">Open video</button>
-  </form>
-  <p id="manualStatus" class="inline-status" role="status" hidden></p>
- </section>
- </section>
-
- <section class="catalogue" aria-labelledby="catalogueTitle">
+ <section id="browseView" aria-label="Educational video browser">
+  <div class="page-intro" id="pageIntro">
+   <div><h1 id="browse-title">Discover</h1><p id="pageDescription">Explore substantive videos on a subject that interests you.</p></div>
+  </div>
   <form id="searchForm" class="search catalogue-search" role="search">
    <label class="sr-only" for="query">Search educational videos</label>
-   <div class="search-input"><span class="search-icon" aria-hidden="true"></span><input id="query" type="search" maxlength="120" placeholder="Search a subject, video essay, concept or teacher…" autocomplete="off"><button class="button primary" type="submit">Search</button></div>
-   <div class="search-controls"><span class="status-dot" aria-hidden="true"></span><strong>Meaningful learning only</strong><span class="mid-dot">·</span><span>No Shorts</span><span class="mid-dot">·</span><button type="button" class="text-button" id="missionBtn">Our mission</button></div>
+   <div class="search-wrap">
+    <div class="search-input"><span class="search-icon" aria-hidden="true"></span><input id="query" type="search" maxlength="120" placeholder="Search a subject, concept or creator…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false"><button class="button primary" type="submit">Search</button></div>
+    <ul id="suggestions" class="suggestions" role="listbox" aria-label="Suggested searches" hidden></ul>
+   </div>
+   <div class="search-controls"><span class="status-dot" aria-hidden="true"></span><strong>Meaningful learning only</strong><span class="mid-dot">·</span><span>No Shorts</span><span class="mid-dot">·</span><a href="#about" class="text-button" id="missionBtn">Our mission</a></div>
   </form>
-
+  <section id="subscriptionsPanel" class="subscriptions-panel" hidden aria-label="Followed creators">
+   <div class="section-heading"><h2>Your creators</h2><p class="muted" id="followCount"></p></div>
+   <p id="noSubscriptions" class="muted">Follow a creator on an educational video to find their latest eligible uploads here.</p>
+   <div id="subscriptionList" class="subscriptions-list"></div>
+   <div id="subscriptionPaging" class="subscription-paging" hidden><button class="button subtle" type="button" id="previousCreators">Previous creators</button><span id="creatorGroup" class="muted small"></span><button class="button subtle" type="button" id="nextCreators">Next creators</button></div>
+  </section>
+  <section class="catalogue" aria-labelledby="catalogueTitle">
   <nav id="subjects" class="subject-nav" aria-label="Educational subjects"></nav>
   <div class="catalogue-head">
    <div><h2 id="catalogueTitle">Discover</h2><p id="catalogueSubtitle">Explore a new idea, documentary or thoughtful video essay.</p></div>
-   <button id="refreshBtn" type="button" class="button subtle">Refresh</button>
+   <div class="catalogue-actions"><button id="creatorFollow" type="button" class="button outline" hidden>Follow creator</button><button id="refreshBtn" type="button" class="button subtle">Refresh</button></div>
   </div>
   <div class="filters">
    <label>Content <select id="strictFilter"><option value="broad">Meaningful learning · all categories</option><option value="strict">Education category only</option></select></label>
    <label>Language <select id="languageFilter"><option value="all">All languages</option><option value="en">English</option><option value="he">Hebrew</option></select></label>
    <label>Length <select id="lengthFilter"><option value="0">Any (4+ min)</option><option value="15">4–15 minutes</option><option value="30">4–30 minutes</option><option value="60">4–60 minutes</option><option value="120">4–120 minutes</option></select></label>
-   <label>Education delay <select id="educationDelay"></select></label>
   </div>
   <aside id="torahResources" class="resources" hidden>
-   <h3>Torah learning resources</h3><p>Browse more shiurim and texts on these original sites.</p>
-   <div id="torahTopics" class="resource-links torah-topics" aria-label="Search Torah topics"></div>
+   <h3>Torah resources · מקורות</h3><p>Explore shiurim and texts on these original sites.</p>
    <div class="resource-links">
     <a href="https://torahanytime.com/" target="_blank" rel="noopener noreferrer">TorahAnytime <span>↗</span></a>
     <a href="https://www.yutorah.org/" target="_blank" rel="noopener noreferrer">YUTorah <span>↗</span></a>
@@ -61,8 +66,32 @@
   <div id="notice" class="notice" role="status" hidden></div>
   <div id="grid" class="video-grid" aria-label="Educational video results" aria-busy="false"></div>
   <div class="more-area"><button type="button" class="button outline" id="loadMore" hidden>Load more videos</button><p id="resultStatus" role="status"></p></div>
+  </section>
  </section>
- <footer><p>Videos & thumbnails provided by YouTube. Educational classification is an estimate, not a fact-check or a YouTube rating. <button id="aboutBtn" class="text-button" type="button">Mission & privacy</button></p></footer>
+ <section id="manualView" class="standalone-page" hidden aria-labelledby="manual-title">
+  <a class="back-link" href="#discover">← Back to Discover</a>
+  <div class="page-intro"><div><h1 id="manual-title">Open any YouTube video</h1><p>For a video you have already chosen, including non-educational content. This does not influence your learning recommendations.</p></div></div>
+  <section class="manual-panel">
+   <form id="manualForm" class="manual-form">
+    <label class="sr-only" for="manualLink">Paste a direct YouTube URL</label><input id="manualLink" type="text" inputmode="url" placeholder="Paste a YouTube video link" required maxlength="2048">
+    <button class="button dark" type="submit">Open video</button>
+   </form>
+   <p id="manualDelayNote" class="muted small"></p>
+   <p id="manualStatus" class="inline-status" role="status" hidden></p>
+  </section>
+ </section>
+ <section id="aboutView" class="standalone-page about-page" hidden aria-labelledby="aboutTitle">
+  <a class="back-link" href="#discover">← Back to Discover</a>
+  <div class="about-hero"><img src="logo.png" alt="" width="86" height="86"><div><h1 id="aboutTitle">Deliberate Learning</h1><p>Choose what you watch. Discover what you can learn.</p></div></div>
+ <section class="mission-section" aria-labelledby="missionTitle"><h3 id="missionTitle">What counts as educational?</h3><p id="missionStatement">I consider YouTube content educational when it contributes meaningfully to my knowledge, understanding, skills or intellectual development. This extends beyond traditional academic subjects to include thoughtful video essays, cultural commentary, documentaries, critical analysis and well-researched explorations of virtually any subject. I value content that encourages curiosity, challenges my assumptions, introduces new perspectives or deepens my appreciation of how and why things work. Entertainment can absolutely be educational when it offers genuine substance and insight. However, I exclude superficial content, passive entertainment, celebrity voyeurism and videos primarily designed to capture attention without providing meaningful or lasting intellectual value.</p></section>
+ <h3>How discovery works</h3><p>Discovery and search use the official YouTube Data API. The default filter looks for substantive learning and analytical signals in titles and descriptions, regardless of category. The optional Education-only filter additionally restricts results to that category. This metadata heuristic cannot reliably judge every video, check factual claims, or inspect transcripts.</p>
+ <p>Search excludes videos shorter than four minutes and explicit Shorts metadata. The separate Open any video page accepts deliberately chosen links, bypasses educational filtering, and may include Shorts. Short celebrity promotion, tabloid-style commentary, late-night shows and attention bait are excluded from educational discovery; clearly identified full-length comedy specials may qualify in Meaningful learning mode. They still require YouTube embedding permissions.</p>
+ <p>Preferences, ratings, recent search suggestions and followed creators stay on this browser. Searches, selected creator IDs and video IDs are sent to the Netlify backend and YouTube to retrieve results. Follow is an in-app preference, not a subscription to the creator on YouTube. Shared educational search results may be cached for up to six hours. No watch-time or account tracking is implemented by this app. YouTube embeds and thumbnails may share information with Google. The website uses the privacy-enhanced YouTube embed and never autoplays.</p>
+ <p>Native YouTube links and suggestions cannot be completely removed. Third-party Torah resources open on their own websites, which have their own terms. Netlify and YouTube may enforce service quotas; if those are reached, results may be temporarily unavailable.</p>
+ <p><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a></p>
+ <button class="button outline" id="clearData" type="button">Delete my local preferences</button>
+ </section>
+ <footer><p>Videos & thumbnails provided by YouTube. Educational classification is an estimate, not a fact-check or a YouTube rating. <a id="aboutBtn" class="text-button" href="#about">Mission & privacy</a></p></footer>
 </main>
 <dialog id="settingsDialog" class="dialog settings-dialog" aria-labelledby="settingsTitle">
  <div class="dialog-head"><h2 id="settingsTitle">Your learning settings</h2><button class="icon-button" type="button" data-close="settingsDialog" aria-label="Close settings">×</button></div>
@@ -70,27 +99,17 @@
   <h3>Viewing delays</h3><div class="form-grid"><label>Educational videos<select name="educationDelay"></select></label><label>Manually pasted links<select name="manualDelay"></select></label></div>
   <h3>Personalize discovery</h3><p class="muted">Rate each topic. Search results still follow your explicit queries. Your feedback can gradually refine the discovery order.</p>
   <div id="interestFields" class="form-grid interests"></div>
-  <div class="form-grid"><label>Preferred format<select name="format"><option value="any">All formats</option><option value="lecture">Lectures & shiurim</option><option value="tutorial">Tutorials</option><option value="explainer">Explanations</option><option value="essay">Video essays & analysis</option><option value="documentary">Documentaries</option></select></label><label>Exclude titles containing<input name="exclude" maxlength="300" placeholder="Comma-separated words"></label></div>
+  <div class="form-grid"><label>Preferred format<select name="format"><option value="any">All formats</option><option value="lecture">Lectures & shiurim</option><option value="tutorial">Tutorials</option><option value="explainer">Explanations</option><option value="essay">Video essays & analysis</option><option value="documentary">Documentaries</option><option value="comedy">Full-length comedy specials</option></select></label><label>Exclude titles containing<input name="exclude" maxlength="300" placeholder="Comma-separated words"></label></div>
   <div class="dialog-actions"><button class="button primary" type="submit">Save settings</button><button id="resetFeedback" class="button subtle" type="button">Reset feedback & blocked channels</button></div>
  </form>
  <p class="muted small">Preferences are saved in this browser. Accounts and cross-device sync are not enabled in this version.</p>
 </dialog>
 <dialog id="watchDialog" class="dialog watch-dialog" aria-labelledby="watchTitle">
- <div class="dialog-head"><div><p id="watchMode" class="small muted"></p><h2 id="watchTitle">Your video</h2></div><button type="button" class="icon-button" data-close="watchDialog" aria-label="Close video">×</button></div>
+ <div class="dialog-head"><div><p id="watchMode" class="small muted"></p><h2 id="watchTitle">Your video</h2><p id="watchPublished" class="small muted"></p></div><button type="button" class="icon-button" data-close="watchDialog" aria-label="Close video">×</button></div>
  <p id="watchStatus" role="status"></p>
  <div id="timer" class="timer" hidden><div id="countdown" class="countdown"></div><div class="progress-track"><div id="progress"></div></div><button type="button" class="button outline" data-close="watchDialog">Cancel</button></div>
  <div id="player"></div>
  <div class="watch-actions"><div id="watchFeedback" class="feedback"></div><button id="copyLink" class="button subtle" type="button">Copy video link</button><button type="button" class="button outline" data-close="watchDialog">Close video</button></div>
-</dialog>
-<dialog id="aboutDialog" class="dialog" aria-labelledby="aboutTitle">
- <div class="dialog-head"><h2 id="aboutTitle">Mission & privacy</h2><button type="button" class="icon-button" data-close="aboutDialog" aria-label="Close">×</button></div>
- <section class="mission-section" aria-labelledby="missionTitle"><h3 id="missionTitle">What counts as educational?</h3><p id="missionStatement">I consider YouTube content educational when it contributes meaningfully to my knowledge, understanding, skills or intellectual development. This extends beyond traditional academic subjects to include thoughtful video essays, cultural commentary, documentaries, critical analysis and well-researched explorations of virtually any subject. I value content that encourages curiosity, challenges my assumptions, introduces new perspectives or deepens my appreciation of how and why things work. Entertainment can absolutely be educational when it offers genuine substance and insight. However, I exclude superficial content, passive entertainment, celebrity voyeurism and videos primarily designed to capture attention without providing meaningful or lasting intellectual value.</p></section>
- <h3>How discovery works</h3><p>Discovery and search use the official YouTube Data API. The default filter looks for substantive learning and analytical signals in titles and descriptions, regardless of category. The optional Education-only filter additionally restricts results to that category. This metadata heuristic cannot reliably judge every video, check factual claims, or inspect transcripts.</p>
- <p>Search excludes videos shorter than four minutes and explicit Shorts metadata. Pasted links are different: they are deliberately selected by you, bypass educational filtering, and may include Shorts. They still require YouTube embedding permissions.</p>
- <p>Preferences, ratings and blocked channels stay on this browser. Searches and video IDs are sent to the Netlify backend and YouTube to retrieve results. Shared educational search results may be cached for up to six hours. No watch-time or account tracking is implemented by this app. YouTube embeds and thumbnails may share information with Google. The website uses the privacy-enhanced YouTube embed and never autoplays.</p>
- <p>Native YouTube links and suggestions cannot be completely removed. Third-party Torah resources open on their own websites, which have their own terms. Netlify and YouTube may enforce service quotas; if those are reached, results may be temporarily unavailable.</p>
- <p><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a></p>
- <button class="button outline" id="clearData" type="button">Delete my local preferences</button>
 </dialog>
 <noscript><p class="noscript">JavaScript is needed to search and play videos.</p></noscript>
 <script type="module" src="app.mjs"></script>

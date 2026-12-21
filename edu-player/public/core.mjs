@@ -21,7 +21,34 @@ export const KNOWN = Object.fromEntries([
 ]);
 export const DELAYS=[0,10,20,30,60,90,120,180,300];
 export const MIN_SECONDS=240;
-export const DEFAULT_TOPICS=['science','history','torah','skills','philosophy','culture'];
+export const DEFAULT_TOPICS=['science','history','economics','skills','philosophy','culture'];
+export const KODESH_TOPICS={
+ all:{name:'All Kodesh',heName:'כל לימודי הקודש',en:'Torah Jewish learning shiur',he:'שיעור תורה לימוד יהדות'},
+ gemara:{name:'Gemara',heName:'גמרא',en:'Gemara Talmud shiur',he:'שיעור גמרא'},
+ parasha:{name:'Parasha',heName:'פרשת השבוע',en:'Torah Parasha shiur',he:'שיעור פרשת השבוע'},
+ halacha:{name:'Halacha',heName:'הלכה',en:'Halacha Jewish law shiur',he:'שיעור הלכה'},
+ thought:{name:'Jewish thought',heName:'מחשבת ישראל',en:'Jewish thought Torah philosophy shiur',he:'שיעור מחשבת ישראל'},
+ dafyomi:{name:'Daf Yomi',heName:'דף יומי',en:'Daf Yomi shiur',he:'שיעור דף יומי'},
+ tanakh:{name:'Tanakh',heName:'תנ״ך',en:'Tanakh Bible Torah study',he:'שיעור תנ״ך'},
+ mussar:{name:'Mussar & Chassidut',heName:'מוסר וחסידות',en:'Mussar Chassidut Torah shiur',he:'שיעור מוסר חסידות'}
+};
+export const CHANNEL_ID=/^UC[A-Za-z0-9_-]{22}$/;
+export const SUBSCRIPTION_BATCH=6;
+export function sanitizeSubscriptions(value){
+ if(!Array.isArray(value))return [];
+ const map=new Map();
+ for(const row of value){if(row&&CHANNEL_ID.test(row.id)&&typeof row.name==='string'&&row.name.trim())map.set(row.id,{id:row.id,name:row.name.trim().slice(0,150)});}
+ return [...map.values()].slice(0,200);
+}
+export function toggleSubscription(value,id,name){
+ const list=sanitizeSubscriptions(value);
+ if(list.some(x=>x.id===id))return list.filter(x=>x.id!==id);
+ return sanitizeSubscriptions([...list,{id,name}]);
+}
+export function publicationLabel(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(value))return '';
+ const d=new Date(value);return Number.isNaN(d.valueOf())?'':new Intl.DateTimeFormat('en-US',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}).format(d);
+}
 // Evaluate the substance suggested by metadata, not whether the uploader labels
 // the video as Education, Entertainment, Gaming, Music, or another category.
 // Only explicit Shorts and unusually clear attention-bait/promotion are hard exclusions.
@@ -31,7 +58,17 @@ const clearBait=/\b(?:you won[’']t believe|shocking truth|secret they don[’'
 const passiveFormat=/(?:\b(?:official (?:music video|audio|trailer)|music video|trailer|teaser|bloopers|pranks?|giveaway|reaction(?: video| to)|reacts to|vlog|day in my life|behind the scenes|unboxing|haul|channel update|channel announcement|special announcement|merch|fundraiser|fundraising|gameplay|let[’']s play|compilation|highlights|celebrity gossip|celebrity drama|celebrity net worth|paparazzi|celebrity dating|celebrity breakup|celebrity wedding|funniest moments|watch me|(?:best|top) \d+ moments|try not to laugh)\b|סרטון קצר|מתיחה|טריילר|רכילות|ולוג)/iu;
 const explicitLearning=/(?:\b(?:explains?|explained|explaining|explanation|lecture|lesson|tutorial|course|seminar|workshop|documentary|study|analysis|analyses|guide|introduction|overview|demonstrat\w*|step[- ]by[- ]step|how to|how (?:does|do|is|are|did|can|was|were)|why (?:does|do|is|are|did|we|you)|what (?:is|are|was|were)|learn(?:ing)?|teach(?:ing)?|training|case study|history of|science of|principles of|techniques?|shiur|daf yomi|parash(?:a|at)|parsha|gemara|talmud study|torah study)\b|שיעור|הרצאה|הסבר|מדריך|לימוד|קורס|פרשת השבוע|דף יומי|סוגיה|שיעורי|ביאור)/iu;
 const editorialDepth=/(?:\b(?:video essays?|review essays?|critical (?:analysis|review|essay|discussion|thinking)|cultural commentary|social commentary|political analysis|historical context|historical analysis|lessons from|what we can learn from|documentar(?:y|ies)|investigative (?:report|journalism|documentary)|case stud(?:y|ies)|deep dive|in[- ]depth (?:analysis|discussion|exploration|interview|look|report|review|breakdown)|research[- ]based|evidence[- ]based|well[- ]researched|peer[- ]reviewed|primary sources|original research|film (?:analysis|criticism|theory)|literary (?:analysis|criticism)|visual analysis|music theory|musical analysis|game design|level design|tactical analysis|sports analysis|match analysis|strategy breakdown|film study|media literacy|media criticism|philosophical (?:analysis|argument|discussion)|(?:examin(?:es|ing)|investigat(?:es|ing)|analy[sz](?:es|ing)|break(?:s|ing)? down) (?:the|how|why|what|a|an)|breakdown of|(?:explor(?:es|ing)|discuss(?:es|ing)) (?:the (?:history|science|culture|psychology|philosophy|ethics|economics|meaning|impact|origins|evolution|mechanics|context)|how|why)|(?:research|sources|references|citations) (?:and|from|for|include)|(?:how|why) .{1,80} (?:works?|matters?|changed|evolved|shapes?|affects?|was made|were made))\b|סרט תיעודי|תחקיר|מסה וידאו|ביקורת תרבות|ניתוח ביקורתי|ניתוח קולנועי|ניתוח ספרותי|ניתוח מוזיקלי|הקשר היסטורי|דיון מעמיק|מחקר|איך .{1,60} עובד|למה .{1,60} חשוב)/iu;
+// These source/format guards are intentionally applied before descriptions:
+// talk-show promotional copy and keyword-packed descriptions cannot rescue clips.
+const clipSource=/\b(?:the tonight show|tonight show starring|jimmy fallon|jimmy kimmel live|the late show with|the late late show|the graham norton show|the ellen show|watch what happens live|the kelly clarkson show|the drew barrymore show|access hollywood|entertainment tonight|tmz|podcast cringe)\b|^shotv$/iu;
+const clipTitle=/\b(?:fallon flashback|the tonight show|tonight show starring|lip sync battle|wheel of musical impressions|whisper challenge|imposter challenge|best friends challenge|will it fit\?|celebrity gossip|celebrity rumors|paparazzi|breaks? (?:their|his|her) silence|insane comeback|you won't believe|celebrity (?:beef|feud|drama)|podcast cringe|stand[- ]?up clip|comedy clip|funniest bits|best of .{1,40} comedy)\b/iu;
+const sensational=/\b(?:INSANE|SHOCKING|WILD|CRAZY|UNBELIEVABLE|EXPOSED|DESTROYED|BREAKING)\b.*\b(?:comeback|reaction|rumou?rs|viral|beef|drama|celebrity|fans?|moment|challenge)\b/iu;
+const celebrityInterview=/\b(?:interview|talks?|shares?|opens? up|reveals?|teases?|promotes?|joins?|interrupts?|freaked out|didn[’']t realize|celebrates? \d+ years)\b/i;
+const promoContext=/\b(?:new (?:movie|album|song|show|single|tour)|in theaters|press tour|fan response|viral ad|super bowl rumours?|celebrity|proposal|red carpet|dating|breakup|cast member|upcoming (?:movie|film|album|tour)|talk show|monologue|gifts?|rumou?rs)\b/i;
+const fullComedy=/\b(?:full (?:stand[- ]?up |comedy )?special|(?:stand[- ]?up|comedy) (?:comedy )?special|full stand[- ]?up (?:comedy|show|performance))\b/i;
+const comedyExcerpt=/\b(?:clip|clips|excerpt|preview|trailer|teaser|reaction|reacts|highlights|best moments|compilation|interview|shorts?)\b/i;
 const educationCats=new Set(['27','28']);
+const entertainmentCats=new Set(['10','17','20','23','24']);
 function formatOf(title,desc){
  const content=title+' '+desc.slice(0,1000);
  if(/\bdocumentar(?:y|ies)\b|סרט תיעודי|תחקיר/iu.test(content))return 'documentary';
@@ -70,23 +107,31 @@ export function qualify(v,{strict=false,language='all',region='',fallback='other
  const s=v?.snippet||{},d=v?.contentDetails||{},st=v?.status||{},title=s.title||'',desc=s.description||'',category=String(s.categoryId||''),known=Object.hasOwn(KNOWN,s.channelId||'');
  const seconds=duration(d.duration);
  if(!/^[\w-]{11}$/.test(v?.id||'')||!s.channelId||!title||!seconds||seconds<MIN_SECONDS||st.embeddable!==true||st.privacyStatus!=='public'||s.liveBroadcastContent!=='none'||d.contentRating?.ytRating==='ytAgeRestricted')return null;
- if(clearBait.test(title)||shortReject.test(title)||shortReject.test(desc))return null;
+ if(clearBait.test(title)||shortReject.test(title)||shortReject.test(desc)||clipSource.test(s.channelTitle||'')||clipTitle.test(title)||sensational.test(title))return null;
+ // Short celebrity interviews and promotion are not rescued by words such as "history" or "explains".
+ if(celebrityInterview.test(title)&&promoContext.test(title+' '+desc.slice(0,600))&&!editorialDepth.test(title))return null;
+ if(seconds<1200&&celebrityInterview.test(title)&&!editorialDepth.test(title)&&!explicitLearning.test(title)&&!(editorialDepth.test(desc)&&!promoContext.test(title+' '+desc.slice(0,600))))return null;
+ const longComedy=seconds>=2100&&fullComedy.test(title)&&!comedyExcerpt.test(title);
+ if(fullComedy.test(title)&&!longComedy&&!editorialDepth.test(title))return null;
+ // Entertainment-labeled uploads need more than a boilerplate 'learn' phrase
+ // in the description. Real essay/analysis/documentary signals remain valid.
+ if(!longComedy&&entertainmentCats.has(category)&&!explicitLearning.test(title)&&!editorialDepth.test(title)&&!editorialDepth.test(desc))return null;
  if(region&&(d.regionRestriction?.blocked?.includes(region)||(d.regionRestriction?.allowed&&!d.regionRestriction.allowed.includes(region))))return null;
  const lang=(s.defaultAudioLanguage||s.defaultLanguage||'').toLowerCase();
  if(language!=='all'&&lang&&!lang.startsWith(language==='he'?'he':language)&&!(language==='he'&&lang.startsWith('iw')))return null;
- const topic=topicOf(title,desc,fallback);
+ const topic=longComedy?'culture':topicOf(title,desc,fallback);
  // The optional Education-only setting still restricts category; broad mode never
  // excludes a genre solely because the uploader chose an entertainment category.
  if(strict&&category!=='27')return null;
- if(!substantiveMetadata(title,desc,category,known))return null;
+ if(!longComedy&&!substantiveMetadata(title,desc,category,known))return null;
  return {id:v.id,title,channel:s.channelTitle||'YouTube creator',channelId:s.channelId,description:desc.slice(0,360),thumbnail:thumb(s),seconds,topic,published:s.publishedAt||'',known,category,language:lang,madeForKids:st.madeForKids===true,
-   format:formatOf(title,desc)};
+   format:longComedy?'comedy':formatOf(title,desc)};
 }
 export function newProfile(old={}){
  const rating={...Object.fromEntries(Object.keys(TOPICS).map(k=>[k,2])),other:2};
  for(const k of Object.keys(rating))rating[k]=clamp(safeNumber(old.interests?.[k],2),0,3);
  const validDelay=(v,d)=>DELAYS.includes(Number(v))?Number(v):d;
- return {interests:rating,learning:{...(old.learning||{})},channelLearning:{...(old.channelLearning||{})},blockedChannels:Array.isArray(old.blockedChannels)?old.blockedChannels.slice(0,500):[],exclude:String(old.exclude||'').slice(0,300),manualDelay:validDelay(old.manualDelay??old.delay,60),educationDelay:validDelay(old.educationDelay,10),format:['lecture','tutorial','explainer','essay','documentary'].includes(old.format)?old.format:'any'};
+ return {interests:rating,learning:{...(old.learning||{})},channelLearning:{...(old.channelLearning||{})},blockedChannels:Array.isArray(old.blockedChannels)?old.blockedChannels.slice(0,500):[],exclude:String(old.exclude||'').slice(0,300),manualDelay:validDelay(old.manualDelay??old.delay,60),educationDelay:validDelay(old.educationDelay,10),format:['lecture','tutorial','explainer','essay','documentary','comedy'].includes(old.format)?old.format:'any'};
 }
 export function applyFeedback(p,v,kind){
  const a={more:.3,less:-.3,learned:.2}[kind]||0;
