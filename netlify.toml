@@ -1,7 +1,6 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  base = "edu-player"
   publish = "public"
   functions = "netlify/functions"
 [functions]

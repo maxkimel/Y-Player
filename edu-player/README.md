@@ -20,9 +20,9 @@ I consider YouTube content educational when it contributes meaningfully to my kn
 
 This exact statement is displayed in the website’s dedicated About page. The default meaningful-learning mode is intended to operationalize it with metadata heuristics rather than a whitelist or a YouTube category restriction. No transcript inspection or AI judging is performed.
 
-## Deploy on Netlify
+## Preview V6 locally
 
-In this workspace, keep the app inside `edu-player/` and preserve both `netlify.toml` files. The configuration at the repository root covers deploys started there; the app-local configuration covers previews started in `edu-player`. Both publish the MindKind homepage at `/` and register the function at `/api/videos`. No build command is needed.
+The [repository root](../README.md) is the MindKind V7 deployment. This directory is the standalone V6 copy, with its own `netlify.toml`. To preview V6 from this checkout, run `netlify dev --port 8889 --dir edu-player/public --functions edu-player/netlify/functions` from the repository root. The explicit directories select the V6 homepage at `/` and its function at `/api/videos`. No build command is needed.
 
 Keep the existing `YOUTUBE_API_KEY` available to Functions in Production and Deploy Previews, not in source or browser code. Check the homepage, Discover results, a new search, and a pasted video link before publishing a preview.
 
@@ -80,4 +80,4 @@ This is an independent educational browsing app, not an official YouTube product
 - `netlify/functions/videos.mjs`: server-side live searches, metadata validation, pagination, caching, public access and quota errors.
 - `lib/*.test.mjs`: tests using mocked API responses; `npm test` runs them without live keys.
 
-All 29 automated tests passed in the development environment, with mocked YouTube responses. These include V5 regressions, game progression rejection and gaming analysis acceptance, rotation and edition-specific cursor tests, library eligibility checks and brand asset validation. SVG artwork was rasterized and visually inspected. Live deployment with your Netlify project/API key has not been performed. A full browser smoke test could not run in this environment because the Chromium executable is unavailable. To preview the complete site locally, install Netlify CLI, set YOUTUBE_API_KEY in your local ignored .env file, and run `npx netlify-cli dev`. Check search, list pagination, Hebrew queries, both separate timer values, mobile layout and manual playback after deploying.
+The V6 suite uses mocked YouTube responses to cover V5 regressions, game progression rejection and gaming analysis acceptance, rotation and edition-specific pagination, the search quota fallback, library eligibility and brand assets. Use the V6 preview command above for local checks, and keep `YOUTUBE_API_KEY` in the server-side environment for live API requests.
