@@ -1,89 +1,122 @@
+// Rules shared by the browser and Netlify. No popularity or viewing-time signals.
+export const MISSION_STATEMENT = 'I consider YouTube content educational when it contributes meaningfully to my knowledge, understanding, skills or intellectual development. This extends beyond traditional academic subjects to include thoughtful video essays, cultural commentary, documentaries, critical analysis and well-researched explorations of virtually any subject. I value content that encourages curiosity, challenges my assumptions, introduces new perspectives or deepens my appreciation of how and why things work. Entertainment can absolutely be educational when it offers genuine substance and insight. However, I exclude superficial content, passive entertainment, celebrity voyeurism and videos primarily designed to capture attention without providing meaningful or lasting intellectual value.';
 export const TOPICS = {
-  science: ['Science & physics','physics|quantum|astronomy|cosmology|space|universe|chemistry|chemical|energy|particle|thermodynamic|relativity|geology|climate'],
-  math: ['Mathematics & logic','math|algebra|calculus|geometry|probability|statistics|theorem|logic|number theory|differential equation'],
-  health: ['Medicine & biology','medicine|medical|health|biology|biological|anatomy|physiology|disease|cancer|neuro|genetic|cell|immun|evolution'],
-  history: ['History & archaeology','history|historical|ancient|medieval|empire|archaeolog|renaissance|revolution|civilization|world war|holocaust'],
-  philosophy: ['Philosophy, ethics & religion','philosoph|ethics|ethical|moral|religion|theology|judaism|bible|biblical|plato|aristotle|kant|nietzsche|faith'],
-  society: ['Politics, law & society','politic|government|democracy|constitution|society|sociology|law|legal|public policy|geopolitic|international relations'],
-  economics: ['Economics, finance & business','econom|finance|financial|market|invest|business|trade|inflation|capitalism|entrepreneur|monetary'],
-  tech: ['Computing, engineering & AI','comput|programming|algorithm|artificial intelligence|machine learning|engineering|software|robot|technology|cybersecurity'],
-  psychology: ['Psychology & learning','psycholog|cognition|cognitive|brain|memory|behavior|behaviour|learning science|education|attention|consciousness'],
-  arts: ['Literature, art & culture','literature|literary|poetry|novel|painting|sculpture|art history|music|architecture|shakespeare|culture'],
-  language: ['Languages & linguistics','linguistic|language|phonetic|grammar|syntax|semantics|etymology|french|hebrew']
+  science: {name:'Science & nature',pattern:'physics|quantum|astronom|cosmolog|space|universe|chemistr|geolog|climate|science|nature|ecolog|animal|biology|wildlife|מדע|פיזיקה|כימיה|אסטרונומיה|טבע',query:'science explained',he:'מדע פיזיקה הרצאה'},
+  math: {name:'Math & logic',pattern:'math|algebra|calculus|geometry|probability|statistics|theorem|logic|number theory|מתמטיקה|אלגברה|חשבון דיפרנציאלי|לוגיקה|סטטיסטיקה',query:'mathematics concepts explained',he:'מתמטיקה שיעור'},
+  health: {name:'Medicine & biology',pattern:'medicin|medical|health|biolog|anatom|physiolog|disease|neuro|genetic|cell|immun|evolution|nutrition|רפואה|ביולוגיה|אנטומיה|פיזיולוגיה|בריאות',query:'biology medicine educational lecture',he:'רפואה ביולוגיה הרצאה'},
+  history: {name:'History & archaeology',pattern:'histor|ancient|medieval|empire|archaeolog|renaissance|revolution|civilization|world war|holocaust|historical|היסטוריה|ארכאולוגיה|ארכיאולוגיה|עתיקות',query:'history documentary',he:'היסטוריה הרצאה'},
+  philosophy: {name:'Philosophy & ideas',pattern:'philosoph|ethics|ethical|moral|religion|theolog|plato|aristotle|kant|nietzsche|faith|stoic|פילוסופיה|אתיקה|מוסר|אפלטון|אריסטו',query:'philosophy ideas video essay',he:'פילוסופיה הרצאה'},
+  society: {name:'Society, law & politics',pattern:'politic|government|democra|constitution|society|sociolog|law|legal|public policy|geopolitic|international relations|פוליטיקה|ממשל|משפט|דמוקרטיה|חברה',query:'government society politics explained',he:'חברה משפט הרצאה'},
+  economics: {name:'Economics & business',pattern:'econom|finance|financial|market|invest|business|trade|inflation|capitalism|entrepreneur|monetary|accounting|כלכלה|עסקים|השקעות|מסחר',query:'economics business concepts explained',he:'כלכלה שיעור'},
+  tech: {name:'Technology & AI',pattern:'comput|programming|algorithm|artificial intelligence|machine learning|engineering|software|robot|technology|cybersecurity|coding|electronics|מחשבים|תכנות|בינה מלאכותית|הנדסה|אלקטרוניקה',query:'technology explained',he:'מחשבים תכנות מדריך'},
+  psychology: {name:'Psychology & learning',pattern:'psycholog|cognition|cognitive|brain|memory|behavior|behaviour|learning science|education|attention|consciousness|פסיכולוגיה|זיכרון|קוגניציה|תודעה',query:'psychology cognitive science explained',he:'פסיכולוגיה הרצאה'},
+  arts: {name:'Art, music & literature',pattern:'literatur|literary|poetry|novel|painting|sculpture|art history|music theory|music education|architecture|shakespeare|drawing|photography|אמנות|ספרות|ציור|מוזיקה|צילום',query:'art and music theory explained',he:'אמנות ספרות שיעור'},
+  culture: {name:'Culture, media & criticism',pattern:'cultur|cinema|film|media literacy|media studies|video essay|criticism|game design|screenwriting|storytelling|filmmaking|practical effects|special effects|visual effects|cultural commentary|pop culture|animation|documentary|תרבות|קולנוע|ביקורת|תקשורת|ניתוח סרט|סרט תיעודי',query:'cultural commentary video essay',he:'תרבות קולנוע ביקורת ניתוח'},
+  language: {name:'Languages & linguistics',pattern:'linguistic|language|phonetic|grammar|syntax|semantics|etymology|french|english lesson|hebrew lesson|vocabulary|בלשנות|דקדוק|אוצר מילים|שפות',query:'language learning linguistics lesson',he:'שפה בלשנות שיעור'},
+  torah: {name:'Torah & Jewish learning',pattern:'torah|talmud|gemara|gemora|mishnah|mishna|halach|halakh|shiur|parash|parsh[ai]|daf yomi|tanach|tanakh|chumash|rambam|\\brashi\\b|midrash|mussar|hasid|chasid|jewish thought|judaism|rav kook|rabbi sacks|chabad|תורה|גמרא|תלמוד|משנה|הלכה|פרשה|פרשת|דף יומי|תנ[״"׳]?ך|חומש|רמב[״"]ם|רש[״"]י|מחשבת ישראל|חסידות|מדרש|יהדות',query:'Torah shiur',he:'שיעור תורה'},
+  skills: {name:'Practical skills & hobbies',pattern:'diy|repair|woodwork|gardening|cook|recipe|baking|sewing|knitting|craft|how to|tutorial|workshop|mechanic|home improvement|fitness|exercise|technique|carpentry|plumbing|בישול|תיקון|נגרות|גינון|יצירה|תפירה',query:'practical skills tutorial',he:'מדריך מעשי בישול יצירה'}
 };
-// Independently curated channel IDs, not a YouTube verification or accuracy rating.
-export const SOURCES = [
-  ['UCEBb1b_L6zDS3xTUrIALZOw','MIT OpenCourseWare','institution',['math','science','health','tech','economics','society','arts','language'],'advanced','lecture'],
-  ['UC4EY_qnSeAP1xGsh61eOoJA','YaleCourses','institution',['history','philosophy','society','economics','psychology','health','arts','science','language'],'advanced','lecture'],
-  ['UC1t6kKXoBvjdr8m9KJ2Fx7A','Gresham College','institution',Object.keys(TOPICS),'intermediate','lecture'],
-  ['UCYeF244yNGuFefuFKqxIAXw','The Royal Institution','institution',['science','health','math','tech'],'intermediate','lecture'],
-  ['UCX6b17PVsYBQ0ip5gyeme-Q','CrashCourse','educator',Object.keys(TOPICS),'intro','explainer'],
-  ['UCYO_jab_esuFRV4b17AJtAw','3Blue1Brown','educator',['math','tech'],'intermediate','visual'],
-  ['UC4a-Gbdw7vOaccHmFo40b9g','Khan Academy','educator',['math','science','health','economics','arts','history'],'intro','lesson'],
-  ['UC7_gcs09iThXybpVgjHZ_7g','PBS Space Time','educator',['science'],'advanced','explainer'],
-  ['UC9-y-6csu5WGm29I7JiwpnA','Computerphile','educator',['tech'],'intermediate','explainer'],
-  ['UCoxcjq-8xIDTYp3uz647V5A','Numberphile','educator',['math'],'intermediate','visual']
-].map(([id,name,type,topics,level,format])=>({id,name,type,topics,level,format}));
-export const MIN_SECONDS=300;
-const rejectTitle = /#shorts?\b|\b(shorts?|trailer|teaser|bloopers|prank|giveaway|reaction video|reaction to|vlog|behind the scenes|fundrais(?:er|ing)|donat(?:e|ion)|channel update|announcement|subscribe|merch|unboxing|live stream|livestream|podcast|highlights|sneak peek|you won't believe|you won’t believe|shocking truth|secret they don't want|secret they don’t want)\b/i;
-const rejectShort = /#shorts?\b|youtube\.com\/shorts\//i;
+export const KNOWN = Object.fromEntries([
+ ['UCEBb1b_L6zDS3xTUrIALZOw','MIT OpenCourseWare'],['UC4EY_qnSeAP1xGsh61eOoJA','YaleCourses'],['UC1t6kKXoBvjdr8m9KJ2Fx7A','Gresham College'],['UCYeF244yNGuFefuFKqxIAXw','Royal Institution'],['UCX6b17PVsYBQ0ip5gyeme-Q','CrashCourse'],['UCYO_jab_esuFRV4b17AJtAw','3Blue1Brown'],['UC4a-Gbdw7vOaccHmFo40b9g','Khan Academy'],['UC7_gcs09iThXybpVgjHZ_7g','PBS Space Time'],['UC9-y-6csu5WGm29I7JiwpnA','Computerphile'],['UCoxcjq-8xIDTYp3uz647V5A','Numberphile']
+]);
+export const DELAYS=[0,10,20,30,60,90,120,180,300];
+export const MIN_SECONDS=240;
+export const DEFAULT_TOPICS=['science','history','torah','skills','philosophy','culture'];
+// Evaluate the substance suggested by metadata, not whether the uploader labels
+// the video as Education, Entertainment, Gaming, Music, or another category.
+// Only explicit Shorts and unusually clear attention-bait/promotion are hard exclusions.
+// Ambiguous formats (vlogs, reactions, interviews, gameplay) need stronger evidence.
+const shortReject=/#shorts?\b|(?:youtube\.com|youtu\.be)\/shorts\//i;
+const clearBait=/\b(?:you won[’']t believe|shocking truth|secret they don[’']t want you to know|guaranteed profit|guaranteed returns|get rich quick|free money giveaway|subscribe to win)\b/i;
+const passiveFormat=/(?:\b(?:official (?:music video|audio|trailer)|music video|trailer|teaser|bloopers|pranks?|giveaway|reaction(?: video| to)|reacts to|vlog|day in my life|behind the scenes|unboxing|haul|channel update|channel announcement|special announcement|merch|fundraiser|fundraising|gameplay|let[’']s play|compilation|highlights|celebrity gossip|celebrity drama|celebrity net worth|paparazzi|celebrity dating|celebrity breakup|celebrity wedding|funniest moments|watch me|(?:best|top) \d+ moments|try not to laugh)\b|סרטון קצר|מתיחה|טריילר|רכילות|ולוג)/iu;
+const explicitLearning=/(?:\b(?:explains?|explained|explaining|explanation|lecture|lesson|tutorial|course|seminar|workshop|documentary|study|analysis|analyses|guide|introduction|overview|demonstrat\w*|step[- ]by[- ]step|how to|how (?:does|do|is|are|did|can|was|were)|why (?:does|do|is|are|did|we|you)|what (?:is|are|was|were)|learn(?:ing)?|teach(?:ing)?|training|case study|history of|science of|principles of|techniques?|shiur|daf yomi|parash(?:a|at)|parsha|gemara|talmud study|torah study)\b|שיעור|הרצאה|הסבר|מדריך|לימוד|קורס|פרשת השבוע|דף יומי|סוגיה|שיעורי|ביאור)/iu;
+const editorialDepth=/(?:\b(?:video essays?|review essays?|critical (?:analysis|review|essay|discussion|thinking)|cultural commentary|social commentary|political analysis|historical context|historical analysis|lessons from|what we can learn from|documentar(?:y|ies)|investigative (?:report|journalism|documentary)|case stud(?:y|ies)|deep dive|in[- ]depth (?:analysis|discussion|exploration|interview|look|report|review|breakdown)|research[- ]based|evidence[- ]based|well[- ]researched|peer[- ]reviewed|primary sources|original research|film (?:analysis|criticism|theory)|literary (?:analysis|criticism)|visual analysis|music theory|musical analysis|game design|level design|tactical analysis|sports analysis|match analysis|strategy breakdown|film study|media literacy|media criticism|philosophical (?:analysis|argument|discussion)|(?:examin(?:es|ing)|investigat(?:es|ing)|analy[sz](?:es|ing)|break(?:s|ing)? down) (?:the|how|why|what|a|an)|breakdown of|(?:explor(?:es|ing)|discuss(?:es|ing)) (?:the (?:history|science|culture|psychology|philosophy|ethics|economics|meaning|impact|origins|evolution|mechanics|context)|how|why)|(?:research|sources|references|citations) (?:and|from|for|include)|(?:how|why) .{1,80} (?:works?|matters?|changed|evolved|shapes?|affects?|was made|were made))\b|סרט תיעודי|תחקיר|מסה וידאו|ביקורת תרבות|ניתוח ביקורתי|ניתוח קולנועי|ניתוח ספרותי|ניתוח מוזיקלי|הקשר היסטורי|דיון מעמיק|מחקר|איך .{1,60} עובד|למה .{1,60} חשוב)/iu;
+const educationCats=new Set(['27','28']);
+function formatOf(title,desc){
+ const content=title+' '+desc.slice(0,1000);
+ if(/\bdocumentar(?:y|ies)\b|סרט תיעודי|תחקיר/iu.test(content))return 'documentary';
+ if(/\b(?:lecture|seminar|shiur)\b|שיעור|הרצאה/iu.test(title))return 'lecture';
+ if(/\b(?:tutorial|how to|step[- ]by[- ]step)\b|מדריך/iu.test(title))return 'tutorial';
+ if(editorialDepth.test(content))return 'essay';
+ return 'explainer';
+}
+function substantiveMetadata(title,desc,category,known){
+ const description=desc.slice(0,3500).split(/\r?\n/).filter(line=>!/^\s*(?:subscribe|follow me|follow us|shop|buy now|use code|affiliate links?|learn more at|learn more:|support (?:me|the channel)|sponsor(?:ed)? by)\b/i.test(line)).join(' ').replace(/\blearn more\b/gi,''),titleLearning=explicitLearning.test(title),descLearning=explicitLearning.test(description),
+       titleDepth=editorialDepth.test(title),descDepth=editorialDepth.test(description);
+ const risky=passiveFormat.test(title);
+ if(risky){
+   // A film-analysis reaction, music breakdown, educational vlog or gameplay design
+   // essay can qualify. A generic "educational" disclaimer does not rescue a passive title.
+   return (titleDepth&&(descLearning||descDepth||/\b(?:video essay|documentary|critical analysis|cultural commentary|historical analysis)\b/iu.test(title)))||(titleLearning&&(descLearning||descDepth))||(descDepth&&description.trim().split(/\s+/).length>=12);
+ }
+ // A strong description can establish substance even if an essay's creative title is abstract.
+ return titleDepth||descDepth||titleLearning||descLearning||
+   (known&&educationCats.has(category)&&topicOf(title,'','other')!=='other');
+}
+export const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const safeNumber=(v,d)=>Number.isFinite(Number(v))?Number(v):d;
 export function duration(s='') {
-  const m=/^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(s);
-  return m ? (+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0) : 0;
+ const m=/^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(s);
+ return m?(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0):0;
 }
-export function tagVideo(s,source){
-  const title=(s.title||'').toLowerCase(), desc=(s.description||'').slice(0,1100).toLowerCase();
-  const matches=source.topics.map(t=>{let r=new RegExp('\\b(?:'+TOPICS[t][1]+')','gi'); return [t,(title.match(r)||[]).length*4+(desc.match(r)||[]).length];}).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
-  return matches[0]?.[0] || (source.topics.length===1?source.topics[0]:null);
+function matches(text,pattern){return (text.match(new RegExp(pattern,'giu'))||[]).length;}
+export function topicOf(title='',description='',fallback='other'){
+ if(matches(title,TOPICS.torah.pattern)>0 || matches(description.slice(0,1000),TOPICS.torah.pattern)>=2)return 'torah';
+ const ranked=Object.entries(TOPICS).map(([key,t])=>[key,matches(title,t.pattern)*4+Math.min(4,matches(description.slice(0,1200),t.pattern))]).sort((a,b)=>b[1]-a[1]);
+ return ranked[0][1]>0?ranked[0][0]:fallback;
 }
-export function qualify(v,p={},region='') {
-  const s=v.snippet||{}, d=v.contentDetails||{}, st=v.status||{}, source=SOURCES.find(c=>c.id===s.channelId);
-  if(!source || (p.institutionsOnly && source.type!=='institution'))return null;
-  const seconds=duration(d.duration);
-  if(!seconds || seconds<MIN_SECONDS || seconds>3*3600 || st.embeddable!==true || st.privacyStatus!=='public' || s.liveBroadcastContent!=='none')return null;
-  if(!['27','28'].includes(String(s.categoryId)) || rejectTitle.test(s.title||'') || rejectShort.test(s.description||'') || d.contentRating?.ytRating==='ytAgeRestricted')return null;
-  const lang=(s.defaultAudioLanguage||s.defaultLanguage||'').toLowerCase(); if(lang && !lang.startsWith('en'))return null;
-  if(region && (d.regionRestriction?.blocked?.includes(region) || (d.regionRestriction?.allowed && !d.regionRestriction.allowed.includes(region))))return null;
-  if((p.blockedChannels||[]).includes(source.id))return null;
-  const topic=tagVideo(s,source); if(!topic || Number(p.interests?.[topic])===0)return null;
-  const exclude=(p.exclude||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>x.length>1);
-  if(exclude.some(x=>(s.title||'').toLowerCase().includes(x)))return null;
-  return {id:v.id,title:s.title,channel:s.channelTitle,channelId:source.id,sourceType:source.type,topic,level:source.level,format:source.format,seconds,published:s.publishedAt,description:(s.description||'').slice(0,350)};
+function thumb(s){for(const k of ['maxres','standard','high','medium','default']){const url=s.thumbnails?.[k]?.url;try{const u=new URL(url);if(u.protocol==='https:'&&['i.ytimg.com','img.youtube.com'].includes(u.hostname))return u.href;}catch{}}return '';}
+export function qualify(v,{strict=false,language='all',region='',fallback='other'}={}){
+ const s=v?.snippet||{},d=v?.contentDetails||{},st=v?.status||{},title=s.title||'',desc=s.description||'',category=String(s.categoryId||''),known=Object.hasOwn(KNOWN,s.channelId||'');
+ const seconds=duration(d.duration);
+ if(!/^[\w-]{11}$/.test(v?.id||'')||!s.channelId||!title||!seconds||seconds<MIN_SECONDS||st.embeddable!==true||st.privacyStatus!=='public'||s.liveBroadcastContent!=='none'||d.contentRating?.ytRating==='ytAgeRestricted')return null;
+ if(clearBait.test(title)||shortReject.test(title)||shortReject.test(desc))return null;
+ if(region&&(d.regionRestriction?.blocked?.includes(region)||(d.regionRestriction?.allowed&&!d.regionRestriction.allowed.includes(region))))return null;
+ const lang=(s.defaultAudioLanguage||s.defaultLanguage||'').toLowerCase();
+ if(language!=='all'&&lang&&!lang.startsWith(language==='he'?'he':language)&&!(language==='he'&&lang.startsWith('iw')))return null;
+ const topic=topicOf(title,desc,fallback);
+ // The optional Education-only setting still restricts category; broad mode never
+ // excludes a genre solely because the uploader chose an entertainment category.
+ if(strict&&category!=='27')return null;
+ if(!substantiveMetadata(title,desc,category,known))return null;
+ return {id:v.id,title,channel:s.channelTitle||'YouTube creator',channelId:s.channelId,description:desc.slice(0,360),thumbnail:thumb(s),seconds,topic,published:s.publishedAt||'',known,category,language:lang,madeForKids:st.madeForKids===true,
+   format:formatOf(title,desc)};
 }
-const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-const stable=(s)=>{let h=2166136261;for(const x of s){h^=x.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;};
-export function rank(v,p,seed){
-  const base=clamp(Number(p.interests?.[v.topic]??2)||0,0,3);
-  const learned=clamp(Number(p.learning?.[v.topic]||0),-1.25,1.25);
-  const channel=clamp(Number(p.channelLearning?.[v.channelId]||0),-.6,.6);
-  return 3*base+2*learned+channel+(p.level===v.level?2:0)+(p.format===v.format?2:0)+(v.seconds<=60*(p.preferredMinutes||30)?1:0)+(v.sourceType==='institution'?.35:0)+stable(seed+v.id)*1.6;
-}
-export function select(videos,p,seed,limit=5,explore=true){
-  const seen=new Set(p.seen||[]); const list=videos.filter(v=>!seen.has(v.id)&&v.seconds<=60*(p.maxMinutes||90)).sort((a,b)=>rank(b,p,seed)-rank(a,p,seed));
-  const out=[];const channels=new Set(), topics=new Map();
-  const budget=60*(p.dailyMinutes||120);let total=0;
-  const take=(v)=>{if(!v || channels.has(v.channelId)||total+v.seconds>budget||out.length>=limit)return false;out.push(v);channels.add(v.channelId);topics.set(v.topic,(topics.get(v.topic)||0)+1);total+=v.seconds;return true;};
-  const diversity=explore && p.discovery!=='focused';
-  if(diversity){ const reserve=list.find(v=>Number(p.interests?.[v.topic]??2)===1); for(const v of list){if(out.length>=limit-1 && reserve)break;if(v===reserve|| (topics.get(v.topic)||0)>=2)continue;take(v);}if(reserve)take(reserve); }
-  for(const v of list){if(diversity&&(topics.get(v.topic)||0)>=2)continue;take(v);}
-  if(!diversity)for(const v of list)take(v);
-  return out;
-}
-export function queryMatch(v,query){
-  const stop=new Set(['what','how','does','the','and','with','about','from','into','explain','learn','for','are','why','can','this','that','work']);
-  const terms=query.toLowerCase().match(/[a-z0-9]+/g)?.filter(x=>x.length>2&&!stop.has(x))||[];
-  const hay=(v.title+' '+v.description).toLowerCase();
-  return terms.length>0 && terms.filter(t=>hay.includes(t)).length>=Math.ceil(terms.length*.6);
-}
-export function searchSources(query,p={}){
-  const q=query.toLowerCase(); const tags=Object.keys(TOPICS).filter(t=>new RegExp('\\b(?:'+TOPICS[t][1]+')','i').test(q));
-  return SOURCES.filter(s=>(!p.institutionsOnly||s.type==='institution')&&!(p.blockedChannels||[]).includes(s.id)).sort((a,b)=> (b.topics.filter(t=>tags.includes(t)).length*3+(b.topics.length<=3?1:0))-(a.topics.filter(t=>tags.includes(t)).length*3+(a.topics.length<=3?1:0))).slice(0,8);
+export function newProfile(old={}){
+ const rating={...Object.fromEntries(Object.keys(TOPICS).map(k=>[k,2])),other:2};
+ for(const k of Object.keys(rating))rating[k]=clamp(safeNumber(old.interests?.[k],2),0,3);
+ const validDelay=(v,d)=>DELAYS.includes(Number(v))?Number(v):d;
+ return {interests:rating,learning:{...(old.learning||{})},channelLearning:{...(old.channelLearning||{})},blockedChannels:Array.isArray(old.blockedChannels)?old.blockedChannels.slice(0,500):[],exclude:String(old.exclude||'').slice(0,300),manualDelay:validDelay(old.manualDelay??old.delay,60),educationDelay:validDelay(old.educationDelay,10),format:['lecture','tutorial','explainer','essay','documentary'].includes(old.format)?old.format:'any'};
 }
 export function applyFeedback(p,v,kind){
-  const amount={more:.3,less:-.3,learned:.2}[kind]||0;
-  p.learning??={}; p.channelLearning??={};
-  p.learning[v.topic]=clamp((p.learning[v.topic]||0)+amount,-1.25,1.25);
-  p.channelLearning[v.channelId]=clamp((p.channelLearning[v.channelId]||0)+amount/2,-.6,.6);
-  if(kind==='block')p.blockedChannels=[...new Set([...(p.blockedChannels||[]),v.channelId])];
-  return p;
+ const a={more:.3,less:-.3,learned:.2}[kind]||0;
+ if(kind==='block'){p.blockedChannels=[...new Set([...p.blockedChannels,v.channelId])].slice(-500);return p;}
+ p.learning[v.topic]=clamp(safeNumber(p.learning[v.topic],0)+a,-1.25,1.25);
+ p.channelLearning[v.channelId]=clamp(safeNumber(p.channelLearning[v.channelId],0)+a/2,-.6,.6);
+ if(Object.keys(p.channelLearning).length>500)delete p.channelLearning[Object.keys(p.channelLearning)[0]];
+ return p;
+}
+export function visible(v,p,{search=false,strict=false,maxMinutes=0}={}){
+ if(p.blockedChannels.includes(v.channelId))return false;
+ if(!search&&p.interests[v.topic]===0)return false;
+ if(strict&&v.category!=='27')return false;
+ if(maxMinutes&&v.seconds>maxMinutes*60)return false;
+ return !p.exclude.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).some(x=>v.title.toLowerCase().includes(x));
+}
+function stable(s){let h=2166136261;for(const x of s){h^=x.charCodeAt(0);h=Math.imul(h,16777619);}return(h>>>0)/4294967296;}
+export function rank(v,p,seed){return 3*safeNumber(p.interests[v.topic],2)+2*safeNumber(p.learning[v.topic],0)+safeNumber(p.channelLearning[v.channelId],0)+(p.format===v.format?1.2:0)+stable(seed+v.id)*2;}
+export function orderFeed(videos,p,seed){
+ const ranked=[...videos].sort((a,b)=>rank(b,p,seed)-rank(a,p,seed));const result=[],counts=new Map();
+ // Diversify the first page without limiting the total number per channel.
+ for(let round=0;ranked.length;round++){
+   for(let i=0;i<ranked.length;){const v=ranked[i],n=counts.get(v.channelId)||0;if(n<=round){result.push(v);counts.set(v.channelId,n+1);ranked.splice(i,1);}else i++;}
+ }
+ return result;
+}
+export function searchRelevant(v,q){
+ const stop=new Set(['how','what','why','does','with','from','about','the','and','for','of','to','in','is','are','explained','lecture','tutorial','lesson','learn','explain','של','על','את','מה','איך']);
+ const tokens=(q.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(t=>t.length>=2&&!stop.has(t));
+ if(!tokens.length)return true;
+ const hay=(v.title+' '+v.channel+' '+v.description).toLowerCase();
+ return tokens.filter(t=>hay.includes(t)).length>=Math.max(1,Math.ceil(tokens.length*.5));
 }

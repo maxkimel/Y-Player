@@ -1,41 +1,120 @@
-import {TOPICS,SOURCES,applyFeedback} from './core.mjs';
+import {TOPICS,DELAYS,newProfile,applyFeedback,visible,orderFeed,topicOf} from './core.mjs';
 import {parseLink} from './manual.mjs';
-const $=x=>document.getElementById(x), KEY='deliberate-learning-v1';
-function read(){try{return JSON.parse(localStorage.getItem(KEY))||{};}catch{return {};}}
-let state=read(); let password=sessionStorage.getItem('learning-password')||'';let current=null, timer=null, player=null, pending=false, watchToken=0;
-const day=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
-const cutoff=()=>Date.now()-30*86400000;
-function prune(){state.history=(state.history||[]).filter(x=>x.at>cutoff()).slice(-500);state.feedback=Object.fromEntries(Object.entries(state.feedback||{}).filter(([,x])=>x.at>cutoff()));if(state.daily?.day!==day())delete state.daily;if(state.subject?.day!==day())delete state.subject;}
-function save(){prune();localStorage.setItem(KEY,JSON.stringify(state));}
-const defaults=()=>({interests:Object.fromEntries(Object.keys(TOPICS).map(k=>[k,2])),level:'any',format:'any',preferredMinutes:30,maxMinutes:90,dailyMinutes:120,discovery:'balanced',institutionsOnly:false,exclude:'',region:'',delay:60,learning:{},channelLearning:{},blockedChannels:[]});
-const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-const btn=(label,fn,cls='secondary')=>{const b=make('button',label,cls);b.type='button';b.onclick=fn;return b;};
-for(const [k,[name]] of Object.entries(TOPICS)){const label=make('label',name), sel=make('select');sel.name='interest_'+k;for(const [value,text] of [[0,'Off'],[1,'Explore'],[2,'Interested'],[3,'Priority']]){const o=make('option',text);o.value=value;sel.append(o);}label.append(sel);$('interests').append(label);}
-for(const s of SOURCES)$('sources').append(make('li',`${s.name} — ${s.type==='institution'?'institution':'approved independent educator / educational publisher'}`));
-function formFill(){const p=state.profile||defaults();const f=$('profileForm');for(const [k,v] of Object.entries(p.interests))f.elements['interest_'+k].value=v;for(const k of ['level','format','preferredMinutes','maxMinutes','dailyMinutes','discovery','institutionsOnly','exclude','region','delay'])f.elements[k].value=String(p[k]??defaults()[k]);}
-function show(){const ready=!!state.profile;const unlocked=!!password;for(const k of ['home','requests'])$(k).hidden=!(ready&&unlocked);$('access').hidden=unlocked;$('setup').hidden=ready;$('settings').hidden=!ready;$('dateLabel').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}).toUpperCase();if(ready&&unlocked){renderDaily();renderSubject();}}
-function profileForRequest(){return {...state.profile,seen:(state.history||[]).map(x=>x.id)};}
-async function api(mode,extra={}){const r=await fetch('/.netlify/functions/videos',{method:'POST',headers:{'Content-Type':'application/json','x-player-password':password},body:JSON.stringify({mode,day:day(),profile:profileForRequest(),region:state.profile?.region,...extra})});let data;try{data=await r.json();}catch{throw Error('The Netlify function is unavailable. Deploy the full project, not only the HTML.');}if(!r.ok){if(r.status===401){password='';sessionStorage.removeItem('learning-password');$('access').hidden=false;$('accessStatus').textContent='Incorrect password. Try again.';}throw Error(data.error||'Could not fetch videos.');}return data;}
-function minutes(n){return Math.floor(n/60)+' min'+(n%60?' '+(n%60)+' s':'');}
-function record(v){state.history??=[];if(!state.history.some(x=>x.id===v.id))state.history.push({id:v.id,at:Date.now()});}
-function feedback(v,kind){state.feedback??={};if(kind==='block'){applyFeedback(state.profile,v,kind);}else{if(state.feedback[v.id])return;applyFeedback(state.profile,v,kind);state.feedback[v.id]={kind,at:Date.now()};}save();renderDaily();renderSubject();if(current&&!current.manual)drawFeedback(current,$('watchFeedback'));}
-function drawFeedback(v,target){target.replaceChildren();const f=state.feedback?.[v.id];if(f){target.append(make('span','Feedback saved: '+({more:'more like this',less:'less like this',learned:'learned something'}[f.kind]||f.kind),'meta'));}else for(const [kind,label] of [['more','More like this'],['learned','I learned something'],['less','Less like this']])target.append(btn(label,()=>feedback(v,kind)));if(!(state.profile.blockedChannels||[]).includes(v.channelId))target.append(btn('Block channel',()=>{if(confirm('Exclude this channel from future recommendations?')){feedback(v,'block');if(current?.channelId===v.channelId)closeWatch();}}));}
-function renderList(list,target){target.replaceChildren();for(const v of (list||[]).filter(v=>!(state.profile.blockedChannels||[]).includes(v.channelId))){const el=make('article',undefined,'video');el.append(make('h3',v.title),make('div',`${v.channel} · ${minutes(v.seconds)} · ${TOPICS[v.topic]?.[0]||'Education'}`,'meta'),make('div',`${v.sourceType==='institution'?'Institution':'Approved educator'} · ${v.level} · ${v.format} (editorial estimates)`,'meta'));const actions=make('div',undefined,'actions');actions.append(btn('Choose video',()=>choose(v),''));el.append(actions);const f=make('div',undefined,'feedback');drawFeedback(v,f);el.append(f);target.append(el);}}
-function renderDaily(){if(!state.profile)return;const d=state.daily?.day===day()?state.daily:null;renderList(d?.videos,$('dailyResults'));$('dailyBtn').disabled=!!d||pending;$('dailyBtn').textContent=d?'Selection complete':'Get today’s videos';$('dailyStatus').textContent=d?(d.videos.length?`${d.videos.length} eligible recommendations · next refresh tomorrow`:'No eligible unseen videos fit your settings today. Try a subject request or adjust your preferences for tomorrow.'):'A new selection is available for today.';}
-function renderSubject(){if(!state.profile)return;const s=state.subject?.day===day()?state.subject:null;renderList(s?.videos,$('topicResults'));$('topicStatus').textContent=s?`${s.count}/2 requests used. ${s.query?'Last subject: '+s.query+'. ':''}${s.videos?.length?'':'No eligible results for the last subject.'}`:'0/2 subject requests used.'; $('topicForm').querySelector('button').disabled=(s?.count||0)>=2||pending;}
-async function loadDaily(){if(pending||state.daily?.day===day())return;pending=true;$('dailyBtn').disabled=true;$('dailyStatus').textContent='Checking approved channels…';try{const r=await api('daily');state.daily={day:day(),videos:r.videos};r.videos.forEach(record);save();renderDaily();}catch(e){$('dailyStatus').textContent=e.message;}finally{pending=false;$('dailyBtn').disabled=!!state.daily;}}
-function closeWatch(){watchToken++;clearInterval(timer);timer=null;if(player){try{player.destroy();}catch{}player=null;}$('player').replaceChildren();$('countdown').textContent='';$('watch').hidden=true;current=null;}
-function openPlayer(v,token){if(token!==watchToken)return;$('countdown').textContent='';$('watchStatus').textContent='Press play when ready. Close the player when finished.';const frame=document.createElement('iframe');frame.id='ytFrame';frame.title=v.title;frame.allow='accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';const params=new URLSearchParams({autoplay:'0',rel:'0',enablejsapi:'1',origin:location.origin,playsinline:'1'});frame.src=`https://www.youtube-nocookie.com/embed/${v.id}?${params}`;$('player').append(frame);const attach=()=>{if(token!==watchToken||!window.YT?.Player||!document.getElementById('ytFrame'))return;try{player=new YT.Player('ytFrame',{events:{onStateChange:e=>{if(token===watchToken&&e.data===0){try{player.destroy();}catch{}player=null;$('player').replaceChildren();$('watchStatus').textContent=v.manual?'Video finished. Close this session.':'Video finished. Record what you learned or close this session.';}},onError:()=>{$('watchStatus').textContent='YouTube cannot play this video here. Your blocker or regional restrictions may be responsible.';}}});}catch{}};if(window.YT?.Player)attach();else{window.onYouTubeIframeAPIReady=attach;if(!document.getElementById('ytApi')){const s=document.createElement('script');s.id='ytApi';s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{s.remove();if(token===watchToken)$('watchStatus').textContent='Automatic end detection is unavailable. Use Close / finish after watching.';};document.head.append(s);}}}
-function choose(v){closeWatch();current=v;const token=watchToken;$('watch').hidden=false;$('watchTitle').textContent=v.title;$('watchFeedback').replaceChildren();$('watchFeedback').hidden=!!v.manual;if(!v.manual)drawFeedback(v,$('watchFeedback'));$('watch').scrollIntoView({behavior:'smooth',block:'start'});let wait=Number(state.profile?.delay??60);if(!wait){openPlayer(v,token);return;}$('watchStatus').textContent=v.manual?'Take a moment to decide whether you want to watch this video. Cancel at any time.':'Take a minute to decide what you want to learn. Cancel at any time.';const end=Date.now()+wait*1000;const tick=()=>{const n=Math.max(0,Math.ceil((end-Date.now())/1000));$('countdown').textContent=`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;if(n===0){clearInterval(timer);timer=null;openPlayer(v,token);}};tick();timer=setInterval(tick,200);}
-$('closeWatch').onclick=closeWatch;
-$('settings').onclick=()=>{formFill();$('setup').hidden=!$('setup').hidden;if(!$('setup').hidden)$('setup').scrollIntoView({behavior:'smooth'});};
-$('profileForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),p={...(state.profile||defaults())};p.interests=Object.fromEntries(Object.keys(TOPICS).map(k=>[k,Number(f.get('interest_'+k))]));for(const k of ['level','format','discovery','exclude'])p[k]=String(f.get(k));for(const k of ['preferredMinutes','maxMinutes','dailyMinutes','delay'])p[k]=Number(f.get(k));p.region=String(f.get('region')).toUpperCase();p.institutionsOnly=f.get('institutionsOnly')==='true';state.profile=p;save();show();if(password&&!state.daily)loadDaily();};
-$('resetLearning').onclick=()=>{if(!state.profile)return;if(confirm('Reset learned topic and channel preferences, including blocked channels?')){state.profile.learning={};state.profile.channelLearning={};state.profile.blockedChannels=[];state.feedback={};save();renderDaily();renderSubject();}};
-$('accessForm').onsubmit=e=>{e.preventDefault();password=$('password').value;sessionStorage.setItem('learning-password',password);$('password').value='';show();if(state.profile&&!state.daily)loadDaily();};
-$('dailyBtn').onclick=loadDaily;
-$('topicForm').onsubmit=async e=>{e.preventDefault();if(pending)return;const prior=state.subject?.day===day()?state.subject.count:0;if(prior>=2)return;const query=$('query').value.trim();if(query.length<3)return;pending=true;e.target.querySelector('button').disabled=true;$('topicStatus').textContent='Searching approved sources…';try{const r=await api('topic',{query});state.subject={day:day(),count:prior+1,query,videos:r.videos};r.videos.forEach(record);save();renderSubject();}catch(e){$('topicStatus').textContent=e.message;}finally{pending=false;e.target.querySelector('button').disabled=(state.subject?.count||0)>=2;}};
-$('linkForm').onsubmit=e=>{e.preventDefault();const id=parseLink($('link').value);if(!id){$('linkStatus').textContent='Enter a valid YouTube video link.';return;}$('linkStatus').textContent='Video selected. Use Close / finish to cancel or end playback.';choose({id,title:'Your selected video',manual:true});};
-$('lock').onclick=()=>{password='';sessionStorage.removeItem('learning-password');closeWatch();show();};$('clearAll').onclick=()=>{if(confirm('Delete all local learning preferences and history?')){localStorage.removeItem(KEY);sessionStorage.removeItem('learning-password');location.reload();}};
-prune();save();formFill();show();if(state.profile&&password&&!state.daily)loadDaily();
-// On a new local day, clear old results and fetch once when the tab becomes visible.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){prune();save();if(state.profile&&password){renderDaily();renderSubject();if(!state.daily)loadDaily();}}});
+const $=id=>document.getElementById(id),KEY='deliberate-learning-v3',OLD='deliberate-learning-v1',PAGE=24;
+function loadState(){try{const saved=JSON.parse(localStorage.getItem(KEY)||'null'),legacy=!saved?JSON.parse(localStorage.getItem(OLD)||'null'):null;const raw=saved||legacy||{};return {profile:newProfile(raw.profile||{}),feedback:Object.fromEntries(Object.entries(raw.feedback||{}).filter(([,v])=>v?.at>Date.now()-30*86400000).slice(-500)),filters:{language:['en','he'].includes(raw.filters?.language)?raw.filters.language:'all',filter:raw.filters?.filter==='strict'?'strict':'broad',maxMinutes:[0,15,30,60,120].includes(Number(raw.filters?.maxMinutes))?Number(raw.filters.maxMinutes):0}};}catch{return {profile:newProfile(),feedback:{},filters:{language:'all',filter:'broad',maxMinutes:0}};}}
+let state=loadState();function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}}
+let activeTopic='all',activeQuery='',raw=[],shown=PAGE,nextCursor=null,loading=false,controller=null,requestId=0,partial=false,lastError='',current=null,timer=null,watchId=0,manualController=null,player=null;
+const el=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt!==undefined)a.textContent=txt;return a;};
+const button=(txt,cls,fn)=>{const b=el('button',cls,txt);b.type='button';b.addEventListener('click',fn);return b;};
+function labelDelay(n){if(!n)return 'No delay';return n<60?n+' sec':n%60===0?(n/60)+' min':Math.floor(n/60)+' min '+(n%60)+' sec';}
+function delayOptions(select,value){select.replaceChildren(...DELAYS.map(n=>{const o=el('option','',labelDelay(n));o.value=String(n);return o;}));select.value=String(value);}
+function syncDelays(){delayOptions($('manualDelay'),state.profile.manualDelay);delayOptions($('educationDelay'),state.profile.educationDelay);}
+function formatDuration(v){let n=v.seconds,m=Math.floor(n/60),s=n%60;return m>=60?Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+':'+String(s).padStart(2,'0'):m+':'+String(s).padStart(2,'0');}
+function notice(text,error=false){$('notice').hidden=!text;$('notice').textContent=text;$('notice').classList.toggle('error',error);}
+function manualStatus(text){$('manualStatus').hidden=!text;$('manualStatus').textContent=text;}
+function changeDelay(key,value){state.profile[key]=DELAYS.includes(Number(value))?Number(value):state.profile[key];save();syncDelays();}
+function chips(){const options=[['all','All subjects'],...Object.entries(TOPICS).map(([k,v])=>[k,v.name])];$('subjects').replaceChildren(...options.map(([k,name])=>{const b=button(name,'chip',()=>{activeTopic=k;activeQuery='';$('query').value='';begin();});b.setAttribute('aria-pressed',String(!activeQuery&&k===activeTopic));return b;}));}
+const torahQueries=[['Gemara & Talmud','Gemara shiur','שיעור גמרא'],['Parasha','Parsha shiur','פרשת השבוע שיעור'],['Halacha','Halacha shiur','שיעור הלכה'],['Jewish thought','Jewish philosophy shiur','מחשבת ישראל שיעור'],['Daf Yomi','Daf Yomi shiur','דף יומי שיעור'],['Tanakh','Tanakh shiur','שיעור תנ״ך']];
+$('torahTopics').append(...torahQueries.map(([label,en,he])=>button(label,'chip',()=>{const q=state.filters.language==='he'?he:en;$('query').value=q;activeQuery=q;activeTopic='all';begin();})));
+function heading(){const searching=!!activeQuery;$('catalogueTitle').textContent=searching?'Search results':activeTopic==='all'?'Discover':TOPICS[activeTopic].name;$('catalogueSubtitle').textContent=searching?'Educational matches for “'+activeQuery+'”':activeTopic==='all'?'Explore essays, documentaries, explanations, skills and independent creators.':'Explore educational videos in '+TOPICS[activeTopic].name+'.';$('torahResources').hidden=!(activeTopic==='torah'||(searching&&topicOf(activeQuery,'')==='torah'));chips();}
+function filtered(){const v=raw.filter(v=>visible(v,state.profile,{search:!!activeQuery||activeTopic!=='all',strict:state.filters.filter==='strict',maxMinutes:state.filters.maxMinutes}));return activeQuery||activeTopic!=='all'?v:orderFeed(v,state.profile,new Date().toISOString().slice(0,10));}
+function feedbackButtons(v,container){container.replaceChildren();const rated=state.feedback[v.id]?.kind;
+ for(const [kind,txt] of [['more','More like this'],['learned','Learned'],['less','Less like this']]){
+  const b=button(txt,rated===kind?'active':'',()=>{if(state.feedback[v.id])return;applyFeedback(state.profile,v,kind);state.feedback[v.id]={kind,at:Date.now()};state.feedback=Object.fromEntries(Object.entries(state.feedback).slice(-500));save();refreshFeedback(v.id,v);});b.disabled=!!rated;b.title=rated?'Feedback already saved':'Adjust future discovery preferences';container.append(b);
+ }
+ const block=button('Hide creator','block-btn',()=>{if(!confirm('Hide this creator from future educational results?'))return;applyFeedback(state.profile,v,'block');save();if(current?.video.id===v.id)closeWatch();render();});container.append(block);
+}
+function refreshFeedback(id,v){for(const f of document.querySelectorAll('[data-feedback]'))if(f.dataset.feedback===id)feedbackButtons(v,f);}
+function card(v){
+ const node=el('article','video-card'),open=button('','video-open',()=>showWatch(v,false));
+ const th=el('div','thumbnail');const fallback=el('span','thumbnail-fallback','▶');fallback.setAttribute('aria-hidden','true');th.append(fallback);
+ if(v.thumbnail){const img=el('img');img.src=v.thumbnail;img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='strict-origin-when-cross-origin';img.addEventListener('error',()=>img.remove());th.prepend(img);}
+ th.append(el('span','duration',formatDuration(v)));open.append(th,el('h3','card-title',v.title));open.setAttribute('aria-label','Play '+v.title);node.append(open,el('div','video-meta channel',v.channel),el('span','category-tag',(TOPICS[v.topic]?.name||'General education')+(v.known?' · Known educational source':'')));
+ const f=el('div','feedback');f.dataset.feedback=v.id;feedbackButtons(v,f);node.append(f);return node;
+}
+function skeleton(){const div=el('div','skeleton');div.setAttribute('aria-hidden','true');div.append(el('div','thumbnail'),el('div','skeleton-line'),el('div','skeleton-line short'));return div;}
+function render(){
+ const pool=filtered(),count=Math.min(shown,pool.length);$('grid').setAttribute('aria-busy',String(loading));
+ $('grid').replaceChildren(...pool.slice(0,count).map(card));
+ if(loading&&!raw.length)$('grid').append(...Array.from({length:8},skeleton));
+ const more=count<pool.length||!!nextCursor;
+ $('loadMore').hidden=!(more||loading&&raw.length>0);$('loadMore').disabled=loading;$('loadMore').textContent=loading?'Finding more videos…':'Load more videos';
+ $('refreshBtn').disabled=loading;
+ $('resultStatus').textContent=loading?'Fetching videos from YouTube…':count?('Showing '+count+' of '+pool.length+' loaded educational videos'+(nextCursor?' · more available':'')):lastError?'':'No videos passed the selected filters.';
+ if(lastError)notice(lastError,true);else if(partial)notice('Some discovery sources could not load. Available results are shown.');else if(!loading&&!pool.length)notice('No matching videos in this batch. Try different words, the meaningful-learning filter, a different language, or load more if available.');else notice('');
+}
+async function request(mode,params={},signal){
+ const url=new URL('/api/videos',location.origin);url.searchParams.set('mode',mode);for(const [k,v] of Object.entries(params))if(v!==undefined&&v!=='')url.searchParams.set(k,String(v));
+ let r;try{r=await fetch(url,{signal});}catch(e){if(e.name==='AbortError')throw e;throw Error('Could not connect to the video service. Check your internet connection.');}
+ let data;try{data=await r.json();}catch{throw Error(r.status===429?'Too many requests. Please wait a moment and try again.':'Video service unavailable. Deploy the full Netlify project, including its function.');}
+ if(!r.ok)throw Error(data.error||'The video service is unavailable.');return data;
+}
+async function fetchPage(append){
+ const id=++requestId;controller?.abort();controller=new AbortController();loading=true;lastError='';render();
+ try{
+  const params={topic:activeQuery?'all':activeTopic,q:activeQuery,language:state.filters.language,filter:state.filters.filter,...(append&&nextCursor?{cursor:nextCursor}:{})};
+  const data=await request(activeQuery?'search':'browse',params,controller.signal);
+  if(id!==requestId)return;
+  if(!append)raw=[];
+  const used=new Set(raw.map(v=>v.id));for(const v of data.videos||[])if(!used.has(v.id)){raw.push(v);used.add(v.id);}
+  nextCursor=data.nextCursor||null;partial=!!data.partial;
+  if(append)shown=Math.max(shown+PAGE,Math.min(PAGE,filtered().length));
+ }catch(e){if(id!==requestId||e.name==='AbortError')return;lastError=e.message;if(!append)nextCursor=null;}
+ finally{if(id===requestId){loading=false;render();}}
+}
+function begin(){raw=[];shown=PAGE;nextCursor=null;partial=false;lastError='';heading();fetchPage(false);}
+$('searchForm').addEventListener('submit',e=>{e.preventDefault();const q=$('query').value.normalize('NFKC').trim().replace(/\s+/g,' ');if(!q){activeQuery='';activeTopic='all';begin();return;}if(q.length<2){notice('Enter at least two characters to search.',true);return;}activeQuery=q;activeTopic='all';begin();});
+$('loadMore').addEventListener('click',()=>{if(loading)return;if(shown<filtered().length){shown+=PAGE;render();}else if(nextCursor)fetchPage(true);});
+$('refreshBtn').addEventListener('click',begin);
+$('strictFilter').value=state.filters.filter;$('languageFilter').value=state.filters.language;$('lengthFilter').value=String(state.filters.maxMinutes);
+$('strictFilter').addEventListener('change',e=>{state.filters.filter=e.target.value;save();begin();});
+$('languageFilter').addEventListener('change',e=>{state.filters.language=e.target.value;save();begin();});
+$('lengthFilter').addEventListener('change',e=>{state.filters.maxMinutes=Number(e.target.value);shown=PAGE;save();render();});
+$('manualDelay').addEventListener('change',e=>changeDelay('manualDelay',e.target.value));
+$('educationDelay').addEventListener('change',e=>changeDelay('educationDelay',e.target.value));
+const profileForm=$('profileForm');
+function showSettings(){delayOptions(profileForm.elements.manualDelay,state.profile.manualDelay);delayOptions(profileForm.elements.educationDelay,state.profile.educationDelay);profileForm.elements.format.value=state.profile.format;profileForm.elements.exclude.value=state.profile.exclude;$('interestFields').replaceChildren(...Object.entries(TOPICS).map(([k,t])=>{const label=el('label','',t.name),s=el('select');s.name='interest_'+k;for(const [val,txt] of [[0,'Hide from Discover'],[1,'Occasional'],[2,'Interested'],[3,'Priority']]){const o=el('option','',txt);o.value=String(val);s.append(o);}s.value=String(state.profile.interests[k]??2);label.append(s);return label;}));$('settingsDialog').showModal();}
+$('settingsBtn').addEventListener('click',showSettings);
+profileForm.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(profileForm);state.profile.manualDelay=Number(fd.get('manualDelay'));state.profile.educationDelay=Number(fd.get('educationDelay'));state.profile.format=String(fd.get('format'));state.profile.exclude=String(fd.get('exclude')).slice(0,300);for(const k of Object.keys(TOPICS))state.profile.interests[k]=Number(fd.get('interest_'+k));save();syncDelays();$('settingsDialog').close();shown=PAGE;render();});
+$('resetFeedback').addEventListener('click',()=>{if(confirm('Reset all learned preferences and hidden creators?')){state.profile.learning={};state.profile.channelLearning={};state.profile.blockedChannels=[];state.feedback={};save();render();$('resetFeedback').textContent='Feedback reset';}});
+$('missionBtn').addEventListener('click',()=>$('aboutDialog').showModal());
+$('aboutBtn').addEventListener('click',()=>$('aboutDialog').showModal());
+$('clearData').addEventListener('click',()=>{if(confirm('Delete preferences and feedback stored in this browser?')){try{localStorage.removeItem(KEY);localStorage.removeItem(OLD);}catch{}location.reload();}});
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.close;if(id==='watchDialog')closeWatch();else $(id).close();}));
+function cleanupWatch(){watchId++;clearInterval(timer);timer=null;manualController?.abort();manualController=null;if(player){try{player.destroy();}catch{}player=null;}$('player').replaceChildren();$('watchFeedback').replaceChildren();$('timer').hidden=true;current=null;}
+function closeWatch(){cleanupWatch();if($('watchDialog').open)$('watchDialog').close();}
+$('watchDialog').addEventListener('cancel',e=>{e.preventDefault();closeWatch();});
+$('watchDialog').addEventListener('close',()=>{if(!$('watchDialog').open&&current)cleanupWatch();});
+function attachPlayer(v,token){
+ if(token!==watchId||!current)return;
+ $('timer').hidden=true;$('watchStatus').textContent='Press play when you are ready.';
+ const iframe=el('iframe');iframe.id='videoFrame';iframe.title=v.title;iframe.allow='accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';
+ const params=new URLSearchParams({autoplay:'0',rel:'0',playsinline:'1',enablejsapi:'1',origin:location.origin});iframe.src='https://www.youtube-nocookie.com/embed/'+v.id+'?'+params;$('player').replaceChildren(iframe);
+ // The API is used only to close the player when playback ends or report an error.
+ // No watch durations, viewing history, or playback analytics are collected.
+ const attach=()=>{if(token!==watchId||!window.YT?.Player||!document.getElementById('videoFrame'))return;try{player=new window.YT.Player('videoFrame',{events:{onStateChange:e=>{if(token===watchId&&e.data===0){try{player?.destroy();}catch{}player=null;$('player').replaceChildren();$('watchStatus').textContent='Video finished. Close the player when you are ready.';}},onError:()=>{if(token===watchId)$('watchStatus').textContent='YouTube could not play this video here. Embedding, regional, or account restrictions may apply.';}}});}catch{}};
+ if(window.YT?.Player)attach();else{window.onYouTubeIframeAPIReady=attach;if(!$('ytApi')){const script=el('script');script.id='ytApi';script.src='https://www.youtube.com/iframe_api';script.onerror=()=>script.remove();document.head.append(script);}}
+}
+function startTimer(v,token,delay){
+ if(token!==watchId)return;
+ if(!delay){attachPlayer(v,token);return;}
+ $('timer').hidden=false;$('watchStatus').textContent=current.manual?'Your pasted link is ready. Take a moment before opening it.':'Take a moment to decide what you want to learn.';
+ const until=Date.now()+delay*1000;
+ const tick=()=>{if(token!==watchId)return;const remaining=Math.max(0,until-Date.now()),n=Math.ceil(remaining/1000);$('countdown').textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');$('progress').style.width=(remaining/(delay*1000)*100)+'%';if(n===0){clearInterval(timer);timer=null;attachPlayer(v,token);}};
+ tick();timer=setInterval(tick,100);
+}
+function showWatch(v,manual){
+ if(current)cleanupWatch();else if(!manual&&manualController){manualController.abort();manualController=null;manualStatus('');}
+ current={video:v,manual};const token=watchId;$('watchTitle').textContent=v.title;$('watchMode').textContent=manual?'Pasted link · not educationally filtered':'Educational video';$('watchFeedback').hidden=manual;$('watchFeedback').dataset.feedback=manual?'':v.id;if(!manual)feedbackButtons(v,$('watchFeedback'));
+ $('watchStatus').textContent='';if(!$('watchDialog').open)$('watchDialog').showModal();
+ const delay=manual?state.profile.manualDelay:state.profile.educationDelay;startTimer(v,token,delay);
+}
+$('manualForm').addEventListener('submit',async e=>{
+ e.preventDefault();const id=parseLink($('manualLink').value);if(!id){manualStatus('Paste a valid YouTube video link, rather than a playlist or channel.');return;}
+ manualController?.abort();const controller=new AbortController();manualController=controller;const b=e.target.querySelector('button');b.disabled=true;manualStatus('Checking whether this video allows embedded playback…');
+ try{const data=await request('manual',{id},controller.signal);if(controller.signal.aborted)return;manualStatus('');manualController=null;showWatch({...data.video,id},true);}
+ catch(err){if(err.name!=='AbortError')manualStatus(err.message);}
+ finally{if(manualController===controller)manualController=null;b.disabled=false;}
+});
+$('copyLink').addEventListener('click',async()=>{if(!current)return;const link='https://www.youtube.com/watch?v='+current.video.id;try{await navigator.clipboard.writeText(link);$('copyLink').textContent='Copied';}catch{$('watchStatus').textContent=link;}finally{setTimeout(()=>{$('copyLink').textContent='Copy video link';},1600);}});
+syncDelays();save();begin();
