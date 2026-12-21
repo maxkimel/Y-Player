@@ -169,7 +169,7 @@ export function newProfile(old={}){
  const rating={...Object.fromEntries(Object.keys(TOPICS).map(k=>[k,2])),other:2};
  for(const k of Object.keys(rating))rating[k]=clamp(safeNumber(old.interests?.[k],2),0,3);
  const validDelay=(v,d)=>DELAYS.includes(Number(v))?Number(v):d;
- return {interests:rating,learning:{...(old.learning||{})},channelLearning:{...(old.channelLearning||{})},blockedChannels:Array.isArray(old.blockedChannels)?old.blockedChannels.slice(0,500):[],exclude:String(old.exclude||'').slice(0,300),manualDelay:validDelay(old.manualDelay??old.delay,60),educationDelay:validDelay(old.educationDelay,10),format:['lecture','tutorial','explainer','essay','documentary','comedy'].includes(old.format)?old.format:'any'};
+ return {interests:rating,depth:['quick','deep'].includes(old.depth)?old.depth:'balanced',exploration:[0,5,10,15,20,25,30,35,40,45,50].includes(Number(old.exploration))?Number(old.exploration):15,learning:{...(old.learning||{})},channelLearning:{...(old.channelLearning||{})},blockedChannels:Array.isArray(old.blockedChannels)?old.blockedChannels.slice(0,500):[],exclude:String(old.exclude||'').slice(0,300),manualDelay:validDelay(old.manualDelay??old.delay,60),educationDelay:validDelay(old.educationDelay,10),format:['lecture','tutorial','explainer','essay','documentary','comedy'].includes(old.format)?old.format:'any'};
 }
 export function applyFeedback(p,v,kind){
  const a={more:.3,less:-.3,learned:.2}[kind]||0;
@@ -213,4 +213,43 @@ export function searchRelevant(v,q){
  if(!tokens.length)return true;
  const hay=(v.title+' '+v.channel+' '+v.description).toLowerCase();
  return tokens.filter(t=>hay.includes(t)).length>=Math.max(1,Math.ceil(tokens.length*.5));
+}
+
+// A user can make the discovery mix more exploratory; the filter itself never
+// relaxes. All signals are explicit, origin-local actions (no watch-time).
+const RELATED={science:['math','health','tech'],math:['science','tech','economics'],health:['science','psychology'],history:['society','philosophy','culture','torah'],philosophy:['history','psychology','society','torah'],society:['history','economics','philosophy'],economics:['math','society','tech'],tech:['science','math','skills'],psychology:['health','philosophy','society'],arts:['culture','history','skills'],culture:['arts','history','philosophy'],language:['culture','history','psychology'],skills:['tech','arts','science'],torah:['history','philosophy','language']};
+export function recordInterest(p,topic,amount=.12){
+ if(!Object.hasOwn(TOPICS,topic))return;
+ p.learning[topic]=clamp(safeNumber(p.learning[topic],0)+amount,-1.25,1.25);
+}
+export function personalFeed(videos,p,seed,recent=[],{subscriptions=[],saved=[],bilingual=false}={}){
+ const recentIds=new Set(recent),followed=new Set(subscriptions.map(s=>s.id)),savedIds=new Set(saved);
+ const priority=new Set(Object.keys(TOPICS).filter(k=>p.interests[k]>=3||safeNumber(p.learning[k],0)>.15));
+ if(!priority.size)for(const k of DEFAULT_TOPICS)if(p.interests[k]>0)priority.add(k);
+ const related=new Set([...priority].flatMap(k=>RELATED[k]||[]).filter(k=>!priority.has(k)));
+ const depth=v=>p.depth==='quick'?(v.seconds<=1200?1.6:0):p.depth==='deep'?(v.seconds>=1800?1.6:0):0;
+ const strength=v=>rank(v,p,seed)+depth(v)+(followed.has(v.channelId)?3:0)+(savedIds.has(v.id)?1:0)-(recentIds.has(v.id)?50:0);
+ const ordered=[...videos].sort((a,b)=>strength(b)-strength(a));
+ const buckets=[[],[],[]];
+ for(const v of ordered)buckets[followed.has(v.channelId)||priority.has(v.topic)?0:related.has(v.topic)?1:2].push(v);
+ // 20-slot cycle: 60/25/15 by default, with adjustable exploration.
+ const explorer=Math.round(p.exploration/5),relatedCount=Math.min(5,20-explorer),familiar=20-explorer-relatedCount;
+ const cycle=[];let a=0,b=0,c=0;
+ for(let i=0;i<20;i++){const demands=[familiar*(i+1)/20-a,relatedCount*(i+1)/20-b,explorer*(i+1)/20-c];const k=demands.indexOf(Math.max(...demands));cycle.push(k);if(k===0)a++;else if(k===1)b++;else c++;}
+ const result=[],count=new Map();const he=v=>/^(he|iw)/i.test(v.language||'')||(!v.language&&/[\u0590-\u05ff]/.test(v.title||''));
+ while(buckets.some(x=>x.length)){
+  const target=cycle[result.length%20],order=[target,...[0,1,2].filter(k=>k!==target)];
+  const all=buckets.flat(),newAvailable=all.some(v=>!recentIds.has(v.id));
+  const matching=v=>!newAvailable||!recentIds.has(v.id);
+  const min=Math.min(...all.filter(matching).map(v=>count.get(v.channelId)||0));
+  const preferredLanguage=bilingual?result.length%2===1:null;
+  let picked=null;
+  for(const enforceLang of bilingual?[true,false]:[false]){
+   for(const k of order){const index=buckets[k].findIndex(v=>matching(v)&&(count.get(v.channelId)||0)<=min&&(!enforceLang||he(v)===preferredLanguage));if(index>=0){picked=buckets[k].splice(index,1)[0];break;}}
+   if(picked)break;
+  }
+  if(!picked)break;
+  result.push(picked);count.set(picked.channelId,(count.get(picked.channelId)||0)+1);
+ }
+ return result;
 }

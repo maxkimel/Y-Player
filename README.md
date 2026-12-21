@@ -1,88 +1,78 @@
-# MindKind V6 — Netlify educational video browser
+# MindKind V7 — Netlify educational video browser
 
 **Feed your curiosity, not the algorithm.**
 
-A comprehensive rebranding of the existing Deliberate Learning V5 Netlify/GitHub site, retaining its functionality. No account or shared password is required. MindKind adds rotating recommendations on refresh, tighter game-content classification, a saved-video Library and a visual identity inspired by libraries and independent bookstores. Existing preferences remain on the same browser and website address (the local storage key has intentionally not changed).
+MindKind V7 preserves the existing light editorial branding, logo, educational filter, bilingual Kodesh, Following, Library, Deliberate learning, publication dates, typeahead and separate viewing delays. It adds a shared educational catalogue, personalized discovery and a miniature player.
 
-## Brand assets
+## Upgrade on your existing Netlify site
 
-- `public/brand/mindkind-logo.svg`: full hand-traced vector logo on limestone, with the mountain, parchment M, copper open book and outlined serif wordmark.
-- `public/brand/mindkind-logo-transparent.svg`: transparent full lockup for other uses.
-- `public/brand/mindkind-nav.svg`: compact horizontal transparent lockup used in navigation.
-- `public/brand/mindkind-emblem.svg`: mountain/book emblem only, used as an SVG favicon.
-- `public/brand/icon-192.png` and `icon-512.png`: application icons; a web manifest references them (no offline service worker is installed).
-- Palette: Slate teal #293D40, limestone #DAD8CE, copper #AA7050, parchment #F0E3CD. Self-hosted Lora and Inter, including their SIL Open Font Licenses, are in `public/fonts`. Hebrew letters use system font fallback. The SVG traces the supplied reference graphic using clean geometric paths and outlines generated from Lora for the wordmark; it does not reproduce the original raster texture or exact original letterforms.
+1. Unzip this archive. Copy the **extracted files and folders** (including `public/`, `netlify/`, `lib/`, `package.json`, `package-lock.json`, `netlify.toml`, and `README.md`) into the root of your existing GitHub repository. Replace the older versions of those files. Do not upload the ZIP itself or create a nested mindkind-v7 folder.
+2. Commit to the branch connected to your existing Netlify project. Netlify normally installs the npm dependencies and automatically builds and deploys the update. No frontend build command is needed; `netlify.toml` publishes `public` and bundles `netlify/functions` using esbuild.
+3. Keep the existing `YOUTUBE_API_KEY` in Netlify's environment variables, available to Functions in Production. **Do not put it in GitHub or the frontend.** No new YouTube key or database account is required.
+4. Check the production deploy log. Netlify Blobs is enabled through the installed `@netlify/blobs` dependency; the site automatically creates its own site-scoped store. Netlify's scheduled function `refresh-catalogue` runs every 30 minutes in production, not in deploy previews.
+5. Open the production URL. The first visitor may wait while up to 12 candidate channels are checked. The catalogue expands over the following hours; it does not arrive preloaded with 325 verified channels. If the first batch is still running, refresh shortly afterwards. Check the scheduled function's logs if it stays empty.
+6. No MindKind sign-in or invitation is necessary. If your project itself has password protection, make its Netlify project visibility **Public** (Project configuration → General → Visitor access). The site can use a custom domain in Netlify's Domain management.
 
+Local testing: `npm ci`, then `npm test`. For local function testing with Netlify Blobs, use the Netlify CLI's development tools and your own server-side environment configuration. A static ZIP drag-and-drop deployment does **not** install dependencies or provide the required server functions; Git-connected deployment is recommended.
+
+## What changed with V7
+
+### Shared catalogue
+- One catalogue across visitors, stored in Netlify Blobs. There are **325 initial candidate entries**, including independent science, mathematics, history, economics, philosophy, technology, culture, creative and practical learning channels, as well as English and Hebrew Torah sources. Candidate handles are resolved using the official YouTube API. They are not pre-verified or a blanket whitelist; nonexistent handles are skipped, duplicate channel IDs collapse, and every upload is tested individually.
+- First visit bootstraps up to 12 candidates if needed. The scheduled function takes another bounded batch (up to 12) every 30 minutes, alternating initial discovery, queued suggestions and refreshes of older channels. It checks up to 24 recent uploads per channel, avoids duplicate bootstrap work through a short shared lease, and never calls YouTube search.list. Catalogue videos older than seven days since their last metadata check are excluded and pruned on refresh.
+- The target is to grow toward up to 500 indexed creators. Successful live educational searches can contribute new channel IDs. Visitors may also suggest an exact YouTube handle, channel ID or channel URL from Following. The suggestion queue is bounded and every suggested creator is checked automatically before qualifying uploads can appear. Only channel references are queued, never the visitor's profile, identity, manually pasted link or raw search history.
+- The number shown in the catalogue is the count of currently indexed channels with qualifying uploads. The catalogue is not exhaustive and handles may change.
+
+### Personalized discovery and onboarding
+- Optional questionnaire for a new browser: interests, preferred format, learning depth, Discover language, Kodesh language and exploration preference. Skip without creating an account. Existing browsers retain their preferences; the questionnaire is also available in Settings.
+- The default ordering aims for 60% familiar learning, 25% related topics and 15% unfamiliar intellectual exploration, subject to the available qualified videos. You can adjust the exploration percentage in Settings. Following, saving, explicit educational searches and feedback influence future recommendations. No watch-time or playback-based ranking. Hidden creators and excluded topics remain excluded in Discover.
+- On reload or Refresh videos, a bounded shared catalogue edition and a fresh local seed rotate results. Recently shown videos are deprioritized, and the feed interleaves creators. Discover and Kodesh can display 24 at a time, with Load more and pagination. Kodesh alternates English and Hebrew when available.
+- Local storage retains the V6 key `deliberate-learning-v3` and compatible V1 preferences. Accounts and cross-device syncing are not implemented.
+
+### Search and quotas
+- Discover, Kodesh, educational topic browsing and normal refreshes use the shared catalogue, not YouTube search.list.
+- Search checks the catalogue first and shows results immediately. If fewer than 12 results pass the displayed filters, it automatically makes one wider YouTube search attempt. When more catalogue matches exist, the visitor chooses **Search more on YouTube** to perform broader search. Additional live pages are explicit calls. Both sources are filtered and deduplicated. Suggestions while typing make no upstream search calls.
+- YouTube's documented default is 100 search.list calls per project per day and 10,000 units in the separate general quota for other endpoints (such as channels, playlistItems and videos). The quota is shared by the site's visitors, not per person. A successful live result is CDN-cached for up to six hours, while shared catalogue responses are cached for up to five minutes. A daily search-quota response is remembered in the shared store until the next reset.
+- Search quota exhaustion displays the precise next reset converted to the browser's timezone, with the explanation that it is midnight Pacific time. Ordinary catalogue browsing remains available. A transient rate limit is distinguished from daily quota exhaustion. General data-quota failures can affect manual links, Library, Following and catalogue refreshes, but already indexed videos remain available until stale.
+- The public video endpoint has a rate limit of 10 requests per IP/domain per minute. This is a first-line abuse defense, not a guarantee against public traffic or quota exhaustion. Netlify storage, scheduled invocations, bandwidth and compute may count toward your plan's usage credits. Monitor usage in Netlify and YouTube Cloud Console.
+
+### Mini player and deliberate learning
+- Open a video as before. Select **Minimize** to keep the existing player in the lower-right corner while browsing or searching. Expand restores the full viewer. The iframe stays mounted, and the same timer continues if minimized during a waiting period. Opening a different video asks whether to replace the current one.
+- On narrow screens, the miniature player stays within the viewport. The embedded player is at least 200 pixels high. Native YouTube controls remain unobscured; the app does not autoplay.
+- Deliberate learning accepts any valid directly pasted YouTube video that YouTube allows to be embedded, including non-educational and short-form videos. It never changes the educational recommendations. Educational and manual wait times are independently configurable in Settings: 0, 10, 20, 30, 60, 90, 120, 180, or 300 seconds.
 
 ## Mission statement: What counts as educational?
 
 I consider YouTube content educational when it contributes meaningfully to my knowledge, understanding, skills or intellectual development. This extends beyond traditional academic subjects to include thoughtful video essays, cultural commentary, documentaries, critical analysis and well-researched explorations of virtually any subject. I value content that encourages curiosity, challenges my assumptions, introduces new perspectives or deepens my appreciation of how and why things work. Entertainment can absolutely be educational when it offers genuine substance and insight. However, I exclude superficial content, passive entertainment, celebrity voyeurism and videos primarily designed to capture attention without providing meaningful or lasting intellectual value.
 
-This exact statement is displayed in the website’s dedicated About page. The default meaningful-learning mode is intended to operationalize it with metadata heuristics rather than a whitelist or a YouTube category restriction. No transcript inspection or AI judging is performed.
+The exact statement also appears in About. The existing heuristic rejects Shorts, low-duration clips, superficial celebrity interviews and gossip, late-night promotion, game progression/loot guides, gameplay-only videos and attention bait. It allows genuine documentaries, lessons, critical analysis of games and other media, thoughtful cultural commentary and clearly identified full-length comedy specials. It uses titles, descriptions, duration and availability, not transcripts or factual verification. No automatic system can guarantee that every indexed video is substantive or credible. The optional Education-category-only filter is stricter than Meaningful learning.
 
-## Upgrade the existing Netlify site
+## Existing features retained
 
-1. Keep your current Netlify project and its existing YouTube Data API v3 key.
-2. Unzip this archive. Copy the **extracted files and folders** (those beside `netlify.toml`) to the root of your existing GitHub repository, replacing the previous version's files while preserving folders. Do not upload the ZIP itself to GitHub. If you previously added extra files, check for conflicts before replacing.
-3. Commit the changes to the branch connected to Netlify. Netlify should redeploy automatically. The provided `netlify.toml` sets publish directory `public` and functions directory `netlify/functions`; leave build command and base directory empty.
-4. In Netlify, check Project configuration → Environment variables. `YOUTUBE_API_KEY` must remain available to Functions in Production. Do not put the key in GitHub, HTML or client JavaScript. The old `PLAYER_PASSWORD` is no longer read and can be removed, but leaving it in Netlify will not prevent visitors from using V6.
-5. If your Netlify project uses platform-level password protection, select Project configuration → General → Visitor access → Project visibility → Public. This is independent of the old app password.
-6. After a successful deploy, open the normal production URL in an incognito window: the Discover and Deliberate learning pages should be accessible without a password. Select Meaningful learning for the mission-based default, then test a video essay or documentary. Check Netlify's function logs if results fail.
+- Original MindKind logo variants, favicon, app icons, palette, paper-inspired light layout, local Lora and Inter fonts.
+- Real thumbnails, dates, duration, creator links, following, saved video library and feedback.
+- Bilingual Kodesh browsing and external Torah resource links.
+- Origin-local search history, preferences, creator following, saved IDs, feedback and excluded channels. Opening Library revalidates saved videos against the unchanged educational filter.
+- Separate unrestricted pasted-link page, independent countdowns, copy links, mission and privacy information.
+- Privacy-enhanced YouTube embedding using official APIs. Native YouTube links and recommendations cannot be completely removed. No account tracking or watch-time analytics. YouTube and Netlify have their own terms and quotas.
 
-If you don't use GitHub, use the CLI instead: from the extracted project folder run `npx netlify-cli login`, `npx netlify-cli link` (select the correct existing project), then `npx netlify-cli deploy --build --prod`. Uploading only the HTML or a static folder does not reliably bundle the backend. Node 20 or newer is required for local tests. No third-party npm packages are required by the application.
+## Project structure
 
-## Connect your own domain
+- `public/`: all browser UI, metadata filter and personalization, SVG brand assets, fonts and icons.
+- `lib/catalogue.mjs`: shared catalogue, bounded seed/queue refresh, exact channel resolution, shared storage lease and local catalogue matching.
+- `lib/seeds.mjs`: candidate creator handles and known channel IDs.
+- `lib/youtube.mjs`: server-side YouTube requests, daily vs temporary quota errors and Pacific reset calculation.
+- `netlify/functions/videos.mjs`: production HTTP API for catalogue results, search extension, suggestions, existing manual/creator/library operations.
+- `netlify/functions/refresh-catalogue.mjs`: scheduled production catalogue refresh.
+- `lib/*.test.mjs`: regression and V7 automated tests using mocked YouTube responses and Blobs storage.
 
-In your existing Netlify project open Domain management → Add a domain. You can register a new domain in Netlify (check price and renewal terms) or add a domain you already own and follow its DNS prompts. Netlify automatically provisions HTTPS once DNS is verified. Keep the current repository and server-side YouTube API key. Domain fees are separate from hosting. Because browser local storage is tied to the hostname, changing the website address does not automatically transfer users' preferences, ratings, recent searches or subscriptions. Keep using the original URL until the domain is configured if you want to retain access to the old local data.
+Testing: 37 automated tests currently pass, including the original filter regressions, catalogue-only browse, live-search quota flag, creator discovery, stale data, bilingual results, reset timing, ranking and static mini-player integration checks. A separate simulated DOM smoke check also passed: optional onboarding, 30 displayed cards, settings, minimizing/restoring the same iframe, preserving search results during quota exhaustion, and closing the player. Live production API results and actual embedded playback need to be verified on your Netlify deployment with your configured key. This package does not contain your API key.
 
-Official documentation: https://docs.netlify.com/manage/domains/manage-domains/assign-a-domain-to-your-site-app/
+## Documentation
 
-## Refresh recommendations automatically
-
-Opening or reloading Discover or Kodesh, or clicking Refresh videos, advances a browser-local discovery edition. Four bounded query pools are rotated independently for Discover and Kodesh. Discover queries four subjects in each edition; Kodesh uses English and Hebrew streams for its current edition. The next edition is different even on the same day, and the client assigns a new ranking seed while deprioritizing the last 96 first-page recommendation IDs for each section. Results are interleaved by language in mixed Kodesh. Explicit subject searches and creator/following views retain their relevance/recency ordering.
-
-This is intentionally not an unlimited upstream cache-bust: shared educational API results may be cached for six hours per edition. A refresh changes the query pool and recommendation order, but overlap and fewer previously unseen results are possible. The bounded pools help preserve YouTube search quota and Netlify usage. Pagination stays on the chosen edition; cursors are signed with the edition in scope.
-
-## Features
-
-- **Discover:** real YouTube thumbnails, title, creator, original public publication date, duration, learning category, feedback and Follow and Save buttons. Up to 24 cards at a time with more through pagination; no five-video recommendation cap.
-- **Kodesh / קודש:** separate educational Torah browsing. Default combines distinct Hebrew and English YouTube searches, rotates the query theme on refresh, and interleaves qualifying results. Separate language preference; bilingual categories for Gemara, Parasha, Halacha, Jewish thought, Daf Yomi, Tanakh, Mussar and Chassidut. Typed searches use the entered words (not automatic translation), with Torah context in both query streams. Results depend on available metadata; either language may occasionally return few qualifying results. External links to TorahAnytime, YUTorah, Aleph Beta, Chabad and Sefaria remain links, not scraped video libraries.
-- **Following:** follow or unfollow from cards or creator pages. Followed creators are saved locally (up to 200). Their latest eligible uploads are shown in groups of six creators for quota control, with group navigation and video pagination. Creator names are clickable and open an exact-channel educational upload page, not an approximate search by name. The feed uses official channel upload playlists and the same strict filters; following does not subscribe your YouTube account or allow entertainment clips through. Newest matching uploads within each loaded batch are first.
-- **Library:** save up to 200 educational video IDs locally. Opening the Library fetches up to 50 video details at a time, revalidates availability and educational eligibility, and supports removal of saved or unavailable items. No account or shared database; saved items are not synced between devices.
-- **Search:** live educational subject search from YouTube's official API when submitted. Typeahead suggestions use built-in learning subjects, local recent searches, followed creators, known educational creators and already-loaded results, with keyboard and mouse selection; no unofficial YouTube autocomplete service and no API call per keystroke. Suggestions are not a live index of every YouTube query.
-- **Content filter:** user mission statement is unchanged. Meaningful learning mode admits substantive lessons, documentation, essays, commentary and analysis. The source and title guard rejects The Tonight Show / Jimmy Fallon and similar late-night promotional channels, SHOTV, Podcast Cringe, viral celebrity promotion, gossip and sensational sports stories even if descriptions contain learning keywords. Short promotional interviews, clips, reactions and highlights do not qualify merely because they discuss a subject. Clearly identified full-length stand-up comedy specials (at least 35 minutes, not excerpts) may qualify as a narrow exception in Meaningful learning mode. Actual educational sports breakdowns, long analytical interviews and thoughtful film/media analysis are still eligible. Gaming walkthroughs, quests, loot or treasure locations, loadouts, cheat/glitch/progression tips and how-to-win tutorials are rejected even when the category is mislabeled. Genuine critique of game design, history, narrative, cultural influence and game-industry analysis remain eligible. The classifier cannot reliably infer all gameplay instruction from titles and descriptions. Optional Education category only mode retains its category restriction. Filters are based on metadata, not transcript or human review: false positives and exclusions remain possible.
-- **No Shorts in educational results:** server excludes sub-four-minute videos and explicit Shorts metadata, private/unlisted/unembeddable videos, live/upcoming videos and known age restrictions. This is deliberately conservative; legitimate short lessons may be excluded.
-- **Deliberate learning / Open any video:** separate page for pasted YouTube links, including non-educational, live, shorter and unlisted videos when YouTube permits embedding. Direct URL lookup only; the app does not offer unrestricted entertainment search. This does not influence educational discovery.
-- **Settings:** independent delays (0, 10, 20, 30, 60, 90, 120, 180 or 300 seconds) configured in Settings only. Manual defaults to 60 seconds; educational defaults to 10 seconds. Player never autoplays. The separate manual page shows the current delay read-only.
-- **About:** original logo and dedicated mission/privacy page. Existing learning feedback, subscriptions and compatible settings are preserved on the same browser and address. No visitor accounts, tracking, watch-time optimization or cross-device synchronization.
-
-## Public API and quotas
-
-All calls go through the server-side Netlify Function at `/api/videos`. The existing `YOUTUBE_API_KEY` stays in the function environment, never in frontend JavaScript. Search uses one `search.list` call per page (two for mixed Kodesh) and then batches video details. General discovery rotates among four bounded sets of four topic streams. The per-edition request count is four searches, followed by batched detail lookups. Mixed Kodesh uses two streams. Creator and Following pages use `channels.list` to resolve exact upload playlists, `playlistItems.list` to get video IDs and `videos.list` for validation, avoiding a costly search per creator. A versioned query (`v=6`) separates new requests from previously cached V5 responses; edition is included in the Netlify cache variation and signed cursor scope. Public discovery and single-creator results may be shared via Netlify's durable CDN cache for up to six hours. Manual links, saved-video Library requests, and multi-creator following responses are not publicly cached. Pagination cursors are signed and expire after 23 hours; restart a search if it expires. The API receives the selected public creator IDs needed to retrieve uploads and saved IDs when loading Library, but no account identity.
-
-The Netlify function declares rate limiting of 10 requests per IP/domain each minute, including manual availability checks. This is a first-line abuse defense, not a guaranteed global budget or an account system. If your Netlify or Google quota is exhausted, the app may not fetch new results until it resets. The public site can have more traffic than a personal site, and unlimited users/searches on a free plan are not guaranteed. Monitor Google Cloud quotas and Netlify usage before promoting the site. Avoid enabling paid automatic top-ups unless intended. Consider a persistent shared catalogue and a global quota/rate limit for larger public usage.
-
-YouTube's current quota reference: https://developers.google.com/youtube/data/determine_quota_cost
-Netlify rate limiting: https://docs.netlify.com/manage/security/secure-access-to-sites/rate-limiting/
-Netlify caching: https://docs.netlify.com/build/caching/caching-overview/
-Netlify project visibility: https://docs.netlify.com/manage/security/secure-access-to-sites/project-visibility/
-
-## Known limitations
-
-The filter implements the mission using title/description cues and a limited known-source/category fallback. It admits evidence of intellectual substance across categories, including entertainment, and requires stronger signals for ambiguous passive formats. This is not AI content review, transcript analysis, professional verification, or a correctness rating. Misclassifications are possible; a result count is not guaranteed. The category-only setting may miss excellent educational videos including some Torah classes; use broad Meaningful learning for those. Creator follow is browser-local, so changing computers, clearing site data or moving to a custom domain can reset the stored preferences. The English/Hebrew language filters use metadata and search relevance, so videos with unknown language metadata can still appear. Shorts are excluded conservatively from educational search and browsing; deliberately pasted links remain unrestricted in duration/type as in V2. YouTube's native links, end-screen suggestions, player policies and embedding restrictions still apply. No third-party video content is downloaded or rehosted.
-
-This is an independent educational browsing app, not an official YouTube product. Public users should see the privacy notice and link to YouTube's terms. The backend uses the official API, privacy-enhanced embeds with autoplay disabled, and no watch-time analytics. The app checks availability/ made-for-kids status before manual playback, so pasted links require the video's metadata API endpoint to be available as well. Cache metadata expires after six hours; local feedback is kept for up to 30 days (pruned on startup). Saved video IDs and bounded recent recommendation IDs remain browser-local until removed or local site data is cleared. Saved-video metadata is re-fetched when Library opens. Users can delete local data. Review YouTube API developer policies and applicable privacy/legal obligations before expanding to public scale: https://developers.google.com/youtube/terms/developer-policies/
-
-## Files and testing
-
-- `public/index.html`, `public/style.css`, `public/app.mjs`: interface, search, filtering controls, pagination, countdown/player, profiles.
-- `public/core.mjs`: educational classification, subjects, settings and feedback.
-- `public/manual.mjs`: direct YouTube video URL validation.
-- `public/suggestions.mjs`: local, bilingual typeahead query and creator suggestions.
-- `public/brand/`: new MindKind vector assets, paper texture and PNG icons. The old unreferenced V5 logo has been removed from this package; it can be deleted from GitHub if desired.
-- `public/fonts/`: licensed local typography.
-- `lib/core.mjs`: shared server-side import.
-- `netlify/functions/videos.mjs`: server-side live searches, metadata validation, pagination, caching, public access and quota errors.
-- `lib/*.test.mjs`: tests using mocked API responses; `npm test` runs them without live keys.
-
-All 29 automated tests passed in the development environment, with mocked YouTube responses. These include V5 regressions, game progression rejection and gaming analysis acceptance, rotation and edition-specific cursor tests, library eligibility checks and brand asset validation. SVG artwork was rasterized and visually inspected. Live deployment with your Netlify project/API key has not been performed. A full browser smoke test could not run in this environment because the Chromium executable is unavailable. To preview the complete site locally, install Netlify CLI, set YOUTUBE_API_KEY in your local ignored .env file, and run `npx netlify-cli dev`. Check search, list pagination, Hebrew queries, both separate timer values, mobile layout and manual playback after deploying.
+- Netlify Blobs: https://docs.netlify.com/build/data-and-storage/netlify-blobs/
+- Scheduled functions: https://docs.netlify.com/build/functions/scheduled-functions/
+- YouTube Data API quotas: https://developers.google.com/youtube/data/determine_quota_cost
+- YouTube API policies: https://developers.google.com/youtube/terms/developer-policies
+- YouTube Terms: https://www.youtube.com/t/terms
+- Google Privacy Policy: https://policies.google.com/privacy

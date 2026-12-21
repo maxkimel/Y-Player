@@ -1,4 +1,4 @@
-import {TOPICS,KODESH_TOPICS,DELAYS,CHANNEL_ID,SUBSCRIPTION_BATCH,sanitizeSubscriptions,toggleSubscription,publicationLabel,newProfile,applyFeedback,visible,rotatingFeed,nextEdition,EDITION_COUNT,validVideoIds,toggleLibrary,rememberDiscovery,topicOf} from './core.mjs';
+import {TOPICS,KODESH_TOPICS,DELAYS,CHANNEL_ID,SUBSCRIPTION_BATCH,sanitizeSubscriptions,toggleSubscription,publicationLabel,newProfile,applyFeedback,visible,rotatingFeed,nextEdition,EDITION_COUNT,validVideoIds,toggleLibrary,rememberDiscovery,topicOf,personalFeed,recordInterest} from './core.mjs';
 import {parseLink} from './manual.mjs';
 import {suggestionsFor} from './suggestions.mjs';
 // Keep the existing origin-local storage key: rebranding must not reset V2–V5 preferences.
@@ -7,12 +7,13 @@ const validEdition=n=>Number.isInteger(n)&&n>=0&&n<EDITION_COUNT?n:null;
 function loadState(){
  try{
   const saved=JSON.parse(localStorage.getItem(KEY)||'null'),legacy=!saved?JSON.parse(localStorage.getItem(OLD)||'null'):null,raw=saved||legacy||{};
-  return {profile:newProfile(raw.profile||{}),feedback:Object.fromEntries(Object.entries(raw.feedback||{}).filter(([,v])=>v?.at>Date.now()-30*86400000).slice(-500)),subscriptions:sanitizeSubscriptions(raw.subscriptions),library:validVideoIds(raw.library),editions:{discover:validEdition(raw.editions?.discover),kodesh:validEdition(raw.editions?.kodesh)},recentDiscovery:{discover:validVideoIds(raw.recentDiscovery?.discover,96),kodesh:validVideoIds(raw.recentDiscovery?.kodesh,96)},recent:(Array.isArray(raw.recent)?raw.recent:[]).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.slice(0,120)).slice(0,20),filters:{language:['en','he'].includes(raw.filters?.language)?raw.filters.language:'all',kodeshLanguage:['en','he'].includes(raw.filters?.kodeshLanguage)?raw.filters.kodeshLanguage:'all',filter:raw.filters?.filter==='strict'?'strict':'broad',maxMinutes:[0,15,30,60,120].includes(Number(raw.filters?.maxMinutes))?Number(raw.filters.maxMinutes):0}};
- }catch{return {profile:newProfile(),feedback:{},subscriptions:[],library:[],editions:{discover:null,kodesh:null},recentDiscovery:{discover:[],kodesh:[]},recent:[],filters:{language:'all',kodeshLanguage:'all',filter:'broad',maxMinutes:0}};}
+  return {onboarded:raw.onboarded===true||(raw.onboarded===undefined&&(!!saved||!!legacy)),profile:newProfile(raw.profile||{}),feedback:Object.fromEntries(Object.entries(raw.feedback||{}).filter(([,v])=>v?.at>Date.now()-30*86400000).slice(-500)),subscriptions:sanitizeSubscriptions(raw.subscriptions),library:validVideoIds(raw.library),editions:{discover:validEdition(raw.editions?.discover),kodesh:validEdition(raw.editions?.kodesh)},recentDiscovery:{discover:validVideoIds(raw.recentDiscovery?.discover,96),kodesh:validVideoIds(raw.recentDiscovery?.kodesh,96)},recent:(Array.isArray(raw.recent)?raw.recent:[]).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.slice(0,120)).slice(0,20),filters:{language:['en','he'].includes(raw.filters?.language)?raw.filters.language:'all',kodeshLanguage:['en','he'].includes(raw.filters?.kodeshLanguage)?raw.filters.kodeshLanguage:'all',filter:raw.filters?.filter==='strict'?'strict':'broad',maxMinutes:[0,15,30,60,120].includes(Number(raw.filters?.maxMinutes))?Number(raw.filters.maxMinutes):0}};
+ }catch{return {onboarded:false,profile:newProfile(),feedback:{},subscriptions:[],library:[],editions:{discover:null,kodesh:null},recentDiscovery:{discover:[],kodesh:[]},recent:[],filters:{language:'all',kodeshLanguage:'all',filter:'broad',maxMinutes:0}};}
 }
 let state=loadState();function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}}
 let section='discover',activeTopic='all',activeQuery='',creatorId='',creatorName='',subscriptionGroup=0,raw=[],shown=PAGE,nextCursor=null,loading=false,controller=null,requestId=0,partial=false,lastError='',current=null,timer=null,watchId=0,manualController=null,player=null;
 let edition=0,feedSeed='',recentlyShown=[],libraryQueue=[],unavailableSaved=new Set();
+let catalogueInfo='',liveCursor=null,liveStarted=false,liveExhausted=false,liveBusy=false,liveWarning='',warming=false;
 const creatorNames=new Map(state.subscriptions.map(x=>[x.id,x.name]));
 let suggestionItems=[],suggestionIndex=-1;
 const el=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt!==undefined)a.textContent=txt;return a;};
@@ -34,6 +35,7 @@ function changeFollow(id,name){
  if(!isFollowing(id)&&state.subscriptions.length>=200){alert('You can follow up to 200 creators in this browser.');return;}
  const wasFollowing=isFollowing(id);
  state.subscriptions=toggleSubscription(state.subscriptions,id,name);
+ if(!wasFollowing){const v=raw.find(v=>v.channelId===id)||((current?.video.channelId===id)?current.video:null);if(v)recordInterest(state.profile,v.topic,.18);}
  if(!wasFollowing&&isFollowing(id))state.profile.blockedChannels=state.profile.blockedChannels.filter(c=>c!==id);
  creatorNames.set(id,name);save();
  if(section==='subscriptions'){subscriptionGroup=Math.min(subscriptionGroup,Math.max(0,Math.ceil(state.subscriptions.length/SUBSCRIPTION_BATCH)-1));renderSubscriptions();begin();}
@@ -53,7 +55,7 @@ function updateLibraryPanel(){
 }
 function changeSaved(id){
  if(!isSaved(id)&&state.library.length>=200){alert('You can save up to 200 videos in this browser.');return;}
- state.library=toggleLibrary(state.library,id);save();
+ const wasSaved=isSaved(id);state.library=toggleLibrary(state.library,id);if(!wasSaved){const v=raw.find(v=>v.id===id)||((current?.video.id===id&&!current.manual)?current.video:null);if(v)recordInterest(state.profile,v.topic,.15);}save();
  for(const b of document.querySelectorAll('[data-save-id]'))if(b.dataset.saveId===id)saveLabel(b,id);
  if(current&&!current.manual&&current.video.id===id)saveLabel($('watchSave'),id);
  if(section==='library'){
@@ -92,7 +94,7 @@ function heading(){
 function filtered(){
  if(section==='library')return raw.filter(v=>isSaved(v.id));
  const list=raw.filter(v=>visible(v,state.profile,{search:section!=='discover'||!!activeQuery||activeTopic!=='all',strict:state.filters.filter==='strict',maxMinutes:state.filters.maxMinutes}));
- return isRotating()?rotatingFeed(list,state.profile,feedSeed,recentlyShown,section==='kodesh'&&state.filters.kodeshLanguage==='all'):list;
+ return isRotating()?personalFeed(list,state.profile,feedSeed,recentlyShown,{subscriptions:state.subscriptions,saved:state.library,bilingual:section==='kodesh'&&state.filters.kodeshLanguage==='all'}):list;
 }
 function feedbackButtons(v,container){
  container.replaceChildren();const rated=state.feedback[v.id]?.kind;
@@ -120,16 +122,20 @@ function render(){
  $('grid').replaceChildren(...pool.slice(0,count).map(card));
  if(loading&&!raw.length)$('grid').append(...Array.from({length:8},skeleton));
  const more=count<pool.length||!!nextCursor;
- $('loadMore').hidden=!(more||loading&&raw.length>0);$('loadMore').disabled=loading;$('loadMore').textContent=loading?'Finding more videos…':'Load more videos';
+ $('loadMore').hidden=!(more||loading&&raw.length>0);$('loadMore').disabled=loading||liveBusy;$('loadMore').textContent=loading?'Finding more videos…':'Load more videos';
  $('refreshBtn').disabled=loading||(section==='subscriptions'&&!state.subscriptions.length)||(section==='library'&&!state.library.length);
- $('resultStatus').textContent=loading?'Fetching videos from YouTube…':count?('Showing '+count+' of '+pool.length+' loaded educational videos'+(nextCursor?' · more available':'')):lastError||(section==='subscriptions'&&!state.subscriptions.length)||(section==='library'&&!state.library.length)?'':'No videos passed the selected filters.';
- if(lastError)notice(lastError,true);else if(partial)notice('Some sources could not load. Available results are shown.');else if(!loading&&!pool.length&&!(section==='subscriptions'&&!state.subscriptions.length)&&section!=='library')notice(nextCursor?'No qualifying videos in this batch. Load more to check additional results.':'No matching videos in this batch. Try different words or filters.');else notice('');
+ $('resultStatus').textContent=loading?'Finding educational videos…':count?('Showing '+count+' of '+pool.length+' loaded educational videos'+(nextCursor?' · more available':'')):lastError||(section==='subscriptions'&&!state.subscriptions.length)||(section==='library'&&!state.library.length)?'':'No videos passed the selected filters.';
+ if(lastError)notice(lastError,true);else if(liveWarning)notice(liveWarning,true);else if(warming&&!pool.length)notice('MindKind is preparing the shared educational catalogue. Try refreshing in a moment.');else if(partial)notice('Some sources could not load. Available results are shown.');else if(!loading&&!pool.length&&!(section==='subscriptions'&&!state.subscriptions.length)&&section!=='library')notice(nextCursor?'No qualifying videos in this batch. Load more to check additional results.':'No matching videos in this batch. Try different words or filters.');else notice('');
+ const searchable=['discover','kodesh'].includes(section)&&!!activeQuery;
+ $('catalogueInfo').hidden=!catalogueInfo&&!searchable;
+ $('catalogueInfoText').textContent=catalogueInfo+(liveStarted?' · Includes live YouTube results':'');
+ const liveBtn=$('liveSearchBtn');liveBtn.hidden=!searchable||liveExhausted;liveBtn.disabled=loading||liveBusy;liveBtn.textContent=liveBusy?'Searching YouTube…':liveStarted?'Search more on YouTube':'Search more on YouTube';
 }
 async function request(mode,params={},signal){
- const url=new URL('/api/videos',location.origin);url.searchParams.set('mode',mode);url.searchParams.set('v','6');for(const [k,v] of Object.entries(params))if(v!==undefined&&v!=='')url.searchParams.set(k,String(v));
+ const url=new URL('/api/videos',location.origin);url.searchParams.set('mode',mode);url.searchParams.set('v','7');for(const [k,v] of Object.entries(params))if(v!==undefined&&v!=='')url.searchParams.set(k,String(v));
  let r;try{r=await fetch(url,{signal});}catch(e){if(e.name==='AbortError')throw e;throw Error('Could not connect to the video service. Check your internet connection.');}
  let data;try{data=await r.json();}catch{throw Error(r.status===429?'Too many requests. Please wait a moment and try again.':'Video service unavailable. Deploy the full Netlify project, including its function.');}
- if(!r.ok)throw Error(data.error||'The video service is unavailable.');return data;
+ if(!r.ok){const err=Error(data.error||'The video service is unavailable.');err.code=data.code;err.resetAt=data.resetAt;throw err;}return data;
 }
 async function fetchPage(append){
  if(!isCatalogue())return;
@@ -151,6 +157,12 @@ async function fetchPage(append){
   if(section==='creator'&&creatorNames.has(creatorId)){creatorName=creatorNames.get(creatorId);heading();}
   const used=new Set(raw.map(v=>v.id));for(const v of data.videos||[])if(!used.has(v.id)&&(section!=='library'||isSaved(v.id))){raw.push(v);used.add(v.id);creatorNames.set(v.channelId,v.channel);}
   nextCursor=data.nextCursor||null;partial=!!data.partial;
+  if(data.source==='catalogue'){catalogueInfo=data.channelCount+' educational creators in the shared catalogue'+(activeQuery?' · '+data.total+' matching videos':'');warming=!!data.warming;}
+  // Show catalogue results immediately; one automatic broader lookup only if the
+  // first result set is sparse. Explicit searches never mutate the trust filter.
+  if(!append&&activeQuery&&data.source==='catalogue'&&filtered().length<12&&!liveStarted){
+   loading=false;render();await fetchLive(true,id);if(id!==requestId)return;
+  }
   if(section==='library'){
    const fetched=new Set(libraryBatch);libraryQueue=libraryQueue.filter(id=>!fetched.has(id));nextCursor=libraryQueue.length?'library-next':null;
    for(const id of data.unavailable||[])if(isSaved(id))unavailableSaved.add(id);updateLibraryPanel();
@@ -159,11 +171,28 @@ async function fetchPage(append){
    state.recentDiscovery[section]=rememberDiscovery(state.recentDiscovery[section],filtered().slice(0,PAGE).map(v=>v.id));save();
   }
   if(append)shown+=PAGE;
- }catch(e){if(id!==requestId||e.name==='AbortError')return;lastError=e.message;if(!append)nextCursor=null;}
+ }catch(e){if(id!==requestId||e.name==='AbortError')return;lastError=errorText(e);if(!append)nextCursor=null;}
  finally{if(id===requestId){loading=false;render();}}
 }
+function errorText(e){
+ if(e.code==='YOUTUBE_SEARCH_QUOTA'||e.code==='YOUTUBE_DATA_QUOTA'){
+  const date=new Date(e.resetAt||'');const reset=Number.isNaN(date.valueOf())?'midnight Pacific time':date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})+' in your local time (midnight Pacific)';
+  return (e.code==='YOUTUBE_SEARCH_QUOTA'?'MindKind’s shared YouTube search quota is exhausted. Live searches are unavailable, but the educational catalogue, Discover and Kodesh remain available.':'MindKind’s shared YouTube data quota is exhausted. Previously loaded catalogue results remain available.')+' YouTube resets the daily quota at '+reset+'. Refresh or repeat your search after that time.';
+ }
+ return e.message;
+}
+async function fetchLive(automatic=false,expected=requestId){
+ if(liveBusy||liveExhausted||!activeQuery||!['discover','kodesh'].includes(section)||expected!==requestId)return;
+ const id=requestId;liveBusy=true;liveWarning='';render();
+ try{
+  const data=await request('live',{collection:section==='kodesh'?'kodesh':'general',q:activeQuery,topic:activeTopic,language:section==='kodesh'?state.filters.kodeshLanguage:state.filters.language,filter:state.filters.filter,...(liveCursor?{cursor:liveCursor}:{})},controller.signal);
+  if(id!==requestId)return;const used=new Set(raw.map(v=>v.id));for(const v of data.videos||[])if(!used.has(v.id)){raw.push(v);used.add(v.id);creatorNames.set(v.channelId,v.channel);}
+  liveStarted=true;liveCursor=data.nextCursor||null;liveExhausted=!liveCursor;if(!automatic)shown+=PAGE;
+ }catch(e){if(id!==requestId||e.name==='AbortError')return;liveWarning=errorText(e);if(e.code==='YOUTUBE_SEARCH_QUOTA')liveExhausted=true;}
+ finally{if(id===requestId){liveBusy=false;render();}}
+}
 function begin(){
- raw=[];shown=PAGE;nextCursor=null;partial=false;lastError='';
+ raw=[];shown=PAGE;nextCursor=null;partial=false;lastError='';catalogueInfo='';liveCursor=null;liveStarted=false;liveExhausted=false;liveBusy=false;liveWarning='';warming=false;
  if(isRotating()){
   edition=nextEdition(state.editions[section]);state.editions[section]=edition;feedSeed=Date.now().toString(36)+':'+Math.random().toString(36).slice(2);recentlyShown=state.recentDiscovery[section].slice();save();
  }
@@ -189,7 +218,7 @@ function route(){
 function search(q){
  q=q.normalize('NFKC').trim().replace(/\s+/g,' ').slice(0,120);closeSuggestions();$('query').value=q;
  if(q.length===1){notice('Enter at least two characters to search.',true);return;}
- if(q){state.recent=[q,...state.recent.filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,20);save();}
+ if(q){if(!state.recent.some(x=>x.toLowerCase()===q.toLowerCase()))recordInterest(state.profile,section==='kodesh'?'torah':topicOf(q,''),.12);state.recent=[q,...state.recent.filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,20);save();}
  activeQuery=q;activeTopic='all';begin();
 }
 function closeSuggestions(){suggestionItems=[];suggestionIndex=-1;$('suggestions').hidden=true;$('query').setAttribute('aria-expanded','false');$('query').removeAttribute('aria-activedescendant');}
@@ -208,8 +237,9 @@ $('query').addEventListener('keydown',e=>{
  else if(e.key==='Enter'&&suggestionIndex>=0){e.preventDefault();selectSuggestion(suggestionIndex);}
 });
 $('searchForm').addEventListener('submit',e=>{e.preventDefault();search($('query').value);});
-$('loadMore').addEventListener('click',()=>{if(loading)return;if(shown<filtered().length){shown+=PAGE;render();}else if(nextCursor)fetchPage(true);});
+$('loadMore').addEventListener('click',()=>{if(loading||liveBusy)return;if(shown<filtered().length){shown+=PAGE;render();}else if(nextCursor)fetchPage(true);});
 $('refreshBtn').addEventListener('click',begin);
+$('liveSearchBtn').addEventListener('click',()=>fetchLive());
 $('removeUnavailable').addEventListener('click',()=>{state.library=state.library.filter(id=>!unavailableSaved.has(id));unavailableSaved.clear();libraryQueue=libraryQueue.filter(id=>isSaved(id));save();updateLibraryPanel();render();});
 $('watchSave').addEventListener('click',()=>{if(current&&!current.manual)changeSaved(current.video.id);});
 $('creatorFollow').addEventListener('click',()=>{if(creatorName)changeFollow(creatorId,creatorName);});
@@ -222,16 +252,31 @@ $('lengthFilter').addEventListener('change',e=>{state.filters.maxMinutes=Number(
 window.addEventListener('hashchange',route);
 for(const a of document.querySelectorAll('[data-nav],.wordmark'))a.addEventListener('click',e=>{if(a.hash===location.hash){e.preventDefault();route();}});
 const profileForm=$('profileForm');
-function showSettings(){delayOptions(profileForm.elements.manualDelay,state.profile.manualDelay);delayOptions(profileForm.elements.educationDelay,state.profile.educationDelay);profileForm.elements.format.value=state.profile.format;profileForm.elements.exclude.value=state.profile.exclude;$('interestFields').replaceChildren(...Object.entries(TOPICS).map(([k,t])=>{const label=el('label','',t.name),s=el('select');s.name='interest_'+k;for(const [val,txt] of [[0,'Hide from Discover'],[1,'Occasional'],[2,'Interested'],[3,'Priority']]){const o=el('option','',txt);o.value=String(val);s.append(o);}s.value=String(state.profile.interests[k]??2);label.append(s);return label;}));$('settingsDialog').showModal();}
+function showSettings(){delayOptions(profileForm.elements.manualDelay,state.profile.manualDelay);delayOptions(profileForm.elements.educationDelay,state.profile.educationDelay);profileForm.elements.format.value=state.profile.format;profileForm.elements.depth.value=state.profile.depth;profileForm.elements.exploration.value=String(state.profile.exploration);profileForm.elements.exclude.value=state.profile.exclude;$('interestFields').replaceChildren(...Object.entries(TOPICS).map(([k,t])=>{const label=el('label','',t.name),s=el('select');s.name='interest_'+k;for(const [val,txt] of [[0,'Hide from Discover'],[1,'Occasional'],[2,'Interested'],[3,'Priority']]){const o=el('option','',txt);o.value=String(val);s.append(o);}s.value=String(state.profile.interests[k]??2);label.append(s);return label;}));$('settingsDialog').showModal();}
 $('settingsBtn').addEventListener('click',showSettings);
-profileForm.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(profileForm);state.profile.manualDelay=Number(fd.get('manualDelay'));state.profile.educationDelay=Number(fd.get('educationDelay'));state.profile.format=String(fd.get('format'));state.profile.exclude=String(fd.get('exclude')).slice(0,300);for(const k of Object.keys(TOPICS))state.profile.interests[k]=Number(fd.get('interest_'+k));save();updateManualDelay();$('settingsDialog').close();shown=PAGE;render();});
+profileForm.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(profileForm);state.profile.manualDelay=Number(fd.get('manualDelay'));state.profile.educationDelay=Number(fd.get('educationDelay'));state.profile.format=String(fd.get('format'));state.profile.depth=String(fd.get('depth'));state.profile.exploration=Number(fd.get('exploration'));state.profile.exclude=String(fd.get('exclude')).slice(0,300);for(const k of Object.keys(TOPICS))state.profile.interests[k]=Number(fd.get('interest_'+k));save();updateManualDelay();$('settingsDialog').close();shown=PAGE;render();});
 $('resetFeedback').addEventListener('click',()=>{if(confirm('Reset all learned preferences and hidden creators?')){state.profile.learning={};state.profile.channelLearning={};state.profile.blockedChannels=[];state.feedback={};save();render();$('resetFeedback').textContent='Feedback reset';}});
 $('clearData').addEventListener('click',()=>{if(confirm('Delete preferences, saved videos, followed creators and feedback stored in this browser?')){try{localStorage.removeItem(KEY);localStorage.removeItem(OLD);}catch{}location.reload();}});
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.close;if(id==='watchDialog')closeWatch();else $(id).close();}));
-function cleanupWatch(){watchId++;clearInterval(timer);timer=null;manualController?.abort();manualController=null;if(player){try{player.destroy();}catch{}player=null;}$('player').replaceChildren();$('watchFeedback').replaceChildren();$('timer').hidden=true;current=null;}
+function resetMini(){const d=$('watchDialog');d.classList.remove('mini-player');document.body.classList.remove('has-mini-player');$('restoreWatch').hidden=true;$('minimizeWatch').hidden=false;}
+function cleanupWatch(){resetMini();watchId++;clearInterval(timer);timer=null;manualController?.abort();manualController=null;if(player){try{player.destroy();}catch{}player=null;}$('player').replaceChildren();$('watchFeedback').replaceChildren();$('timer').hidden=true;current=null;}
 function closeWatch(){cleanupWatch();if($('watchDialog').open)$('watchDialog').close();}
+let switchingWatchMode=false;
+function setMini(mini){
+ const d=$('watchDialog');if(!current||!d.open)return;
+ // Keep the exact iframe mounted: changing modal state must not recreate the player
+ // or restart the countdown. Opening immediately also prevents the close handler
+ // from treating a mode switch as a user closing playback.
+ switchingWatchMode=true;
+ try{d.close();
+  d.classList.toggle('mini-player',mini);document.body.classList.toggle('has-mini-player',mini);$('restoreWatch').hidden=!mini;$('minimizeWatch').hidden=mini;
+  if(mini){d.show();$('restoreWatch').focus({preventScroll:true});}else{d.showModal();$('minimizeWatch').focus({preventScroll:true});}
+ }finally{switchingWatchMode=false;}
+}
+$('minimizeWatch').addEventListener('click',()=>setMini(true));
+$('restoreWatch').addEventListener('click',()=>setMini(false));
 $('watchDialog').addEventListener('cancel',e=>{e.preventDefault();closeWatch();});
-$('watchDialog').addEventListener('close',()=>{if(!$('watchDialog').open&&current)cleanupWatch();});
+$('watchDialog').addEventListener('close',()=>{if(!switchingWatchMode&&!$('watchDialog').open&&current)cleanupWatch();});
 function attachPlayer(v,token){
  if(token!==watchId||!current)return;
  $('timer').hidden=true;$('watchStatus').textContent='Press play when you are ready.';
@@ -251,7 +296,7 @@ function startTimer(v,token,delay){
  tick();timer=setInterval(tick,100);
 }
 function showWatch(v,manual){
- if(current)cleanupWatch();else if(!manual&&manualController){manualController.abort();manualController=null;manualStatus('');}
+ if(current){if(current.video.id===v.id&&current.manual===manual){if($('watchDialog').classList.contains('mini-player'))setMini(false);return;}if(!confirm('Replace the video currently open?'))return;closeWatch();}else if(!manual&&manualController){manualController.abort();manualController=null;manualStatus('');}
  current={video:v,manual};const token=watchId;$('watchTitle').textContent=v.title;$('watchPublished').textContent=publicationLabel(v.published)?'Published '+publicationLabel(v.published):'';$('watchMode').textContent=manual?'Pasted link · not educationally filtered':'Educational video';$('watchSave').hidden=manual;if(!manual)saveLabel($('watchSave'),v.id);$('watchFeedback').hidden=manual;$('watchFeedback').dataset.feedback=manual?'':v.id;if(!manual)feedbackButtons(v,$('watchFeedback'));
  $('watchStatus').textContent='';if(!$('watchDialog').open)$('watchDialog').showModal();
  const delay=manual?state.profile.manualDelay:state.profile.educationDelay;startTimer(v,token,delay);
@@ -260,8 +305,22 @@ $('manualForm').addEventListener('submit',async e=>{
  e.preventDefault();const id=parseLink($('manualLink').value);if(!id){manualStatus('Paste a valid YouTube video link, rather than a playlist or channel.');return;}
  manualController?.abort();const controller=new AbortController();manualController=controller;const b=e.target.querySelector('button');b.disabled=true;manualStatus('Checking whether this video allows embedded playback…');
  try{const data=await request('manual',{id},controller.signal);if(controller.signal.aborted)return;manualStatus('');manualController=null;showWatch({...data.video,id},true);}
- catch(err){if(err.name!=='AbortError')manualStatus(err.message);}
+ catch(err){if(err.name!=='AbortError')manualStatus(errorText(err));}
  finally{if(manualController===controller)manualController=null;b.disabled=false;}
 });
 $('copyLink').addEventListener('click',async()=>{if(!current)return;const link='https://www.youtube.com/watch?v='+current.video.id;try{await navigator.clipboard.writeText(link);$('copyLink').textContent='Copied';}catch{$('watchStatus').textContent=link;}finally{setTimeout(()=>{$('copyLink').textContent='Copy video link';},1600);}});
-updateManualDelay();save();route();
+// Optional, browser-local onboarding; V6 users keep their existing preferences.
+const survey=$('questionnaireForm');
+function openQuestionnaire(){
+ $('surveyTopics').replaceChildren(...Object.entries(TOPICS).map(([k,t])=>{const label=el('label'),input=el('input');input.type='checkbox';input.name='topic';input.value=k;input.checked=state.profile.interests[k]===3;label.append(input,el('span','',t.name));return label;}));
+ survey.elements.depth.value=state.profile.depth;survey.elements.format.value=state.profile.format;survey.elements.language.value=state.filters.language;survey.elements.kodeshLanguage.value=state.filters.kodeshLanguage;
+ if(![...survey.elements.exploration.options].some(o=>Number(o.value)===state.profile.exploration)){const o=el('option','',state.profile.exploration+'% · Current preference');o.value=String(state.profile.exploration);survey.elements.exploration.append(o);}
+ survey.elements.exploration.value=String(state.profile.exploration);$('questionnaireDialog').showModal();
+}
+function finishSurvey(){state.onboarded=true;save();$('questionnaireDialog').close();}
+$('skipQuestionnaire').addEventListener('click',finishSurvey);$('skipSurvey').addEventListener('click',finishSurvey);
+$('questionnaireDialog').addEventListener('cancel',e=>{e.preventDefault();finishSurvey();});
+$('openQuestionnaire').addEventListener('click',()=>{$('settingsDialog').close();openQuestionnaire();});
+survey.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(survey),topics=fd.getAll('topic');for(const k of Object.keys(TOPICS)){if(topics.includes(k))state.profile.interests[k]=3;else if(state.profile.interests[k]===3)state.profile.interests[k]=2;}state.profile.depth=String(fd.get('depth'));state.profile.format=String(fd.get('format'));state.profile.exploration=Number(fd.get('exploration'));state.filters.language=String(fd.get('language'));state.filters.kodeshLanguage=String(fd.get('kodeshLanguage'));finishSurvey();$('languageFilter').value=section==='kodesh'?state.filters.kodeshLanguage:state.filters.language;if(isCatalogue())begin();});
+$('suggestCreatorForm').addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button'),status=$('suggestCreatorStatus');b.disabled=true;status.textContent='Sending suggestion…';try{const r=await fetch('/api/videos?v=7&mode=suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({creator:$('suggestCreator').value})});const data=await r.json();if(!r.ok)throw Error(data.error||'Could not send suggestion.');status.textContent=data.message;$('suggestCreator').value='';}catch(e){status.textContent=e.message;}finally{b.disabled=false;}});
+updateManualDelay();save();route();if(!state.onboarded)openQuestionnaire();
